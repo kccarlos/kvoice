@@ -125,7 +125,7 @@ jobs:
       - name: Secrets from 1Password
         id: op1
         continue-on-error: true
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
           # 1Password CLI 2.41.0 on the macOS 27 runner image fails at sign-in
@@ -146,7 +146,7 @@ jobs:
         id: op2
         if: steps.op1.outcome == 'failure'
         continue-on-error: true
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
           # 1Password CLI 2.41.0 on the macOS 27 runner image fails at sign-in
@@ -166,7 +166,7 @@ jobs:
       - name: Secrets from 1Password (attempt 3)
         id: op3
         if: steps.op2.outcome == 'failure'
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
           # 1Password CLI 2.41.0 on the macOS 27 runner image fails at sign-in
@@ -194,7 +194,7 @@ jobs:
           asc-api-issuer-id: ${{ steps.op1.outputs.ASC_API_ISSUER_ID || steps.op2.outputs.ASC_API_ISSUER_ID || steps.op3.outputs.ASC_API_ISSUER_ID }}
 
       - name: Upload the DMG
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: KVoice-${{ env.DMG_NAME }}.dmg
           path: |
@@ -249,7 +249,7 @@ jobs:
       - name: Secrets from 1Password
         id: op1
         continue-on-error: true
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
           # 1Password CLI 2.41.0 on the macOS 27 runner image fails at sign-in
@@ -270,7 +270,7 @@ jobs:
         id: op2
         if: steps.op1.outcome == 'failure'
         continue-on-error: true
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
           # 1Password CLI 2.41.0 on the macOS 27 runner image fails at sign-in
@@ -290,7 +290,7 @@ jobs:
       - name: Secrets from 1Password (attempt 3)
         id: op3
         if: steps.op2.outcome == 'failure'
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: false
           # 1Password CLI 2.41.0 on the macOS 27 runner image fails at sign-in
@@ -322,7 +322,7 @@ jobs:
           asc-api-issuer-id: ${{ steps.op1.outputs.ASC_API_ISSUER_ID || steps.op2.outputs.ASC_API_ISSUER_ID || steps.op3.outputs.ASC_API_ISSUER_ID }}
 
       - name: Upload the DMG
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: KVoice-${{ env.DMG_NAME }}.dmg
           path: |

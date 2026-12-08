@@ -492,6 +492,23 @@ public final class SpeechModelsViewModel {
         }
     }
 
+    /// 0.2.1: whether the "Remove filler words" row applies — the default
+    /// model can drop fillers and false starts itself (Cohere Transcribe
+    /// 2.0). The In use card shows the row only then.
+    public var offersFillerWordRemoval: Bool {
+        defaultCard?.entry.runtime.offersFillerWordRemoval ?? false
+    }
+
+    /// `AppSettings.removeFillerWords`; applies from the next transcription,
+    /// with no reload.
+    public var removeFillerWords: Bool {
+        get { host.settings.removeFillerWords }
+        set {
+            guard newValue != removeFillerWords else { return }
+            host.send(.setRemoveFillerWords(newValue, origin: .page(.models)))
+        }
+    }
+
     // MARK: Internals
 
     private func card(for entry: SpeechModelCatalogEntry, in snapshot: SpeechModelsSnapshot) -> ModelCardState {

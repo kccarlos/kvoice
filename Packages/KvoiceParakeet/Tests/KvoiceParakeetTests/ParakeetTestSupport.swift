@@ -130,6 +130,10 @@ final class FakeParakeetRuntime: ParakeetRuntime, @unchecked Sendable {
     /// its warm-up without real time.
     let warmUpGate: LoadGate?
     var lastLanguageHint: String??
+    /// The `removeFillerWords` flag of every decoder pass, warm-up passes
+    /// included, in order.
+    private var _fillerWordFlags: [Bool] = []
+    var fillerWordFlags: [Bool] { lock.withLock { _fillerWordFlags } }
     /// Every decoder pass, warm-up passes included, as (sample count, peak).
     private var _decodedPasses: [(sampleCount: Int, peak: Float)] = []
     var decodedPasses: [(sampleCount: Int, peak: Float)] { lock.withLock { _decodedPasses } }
@@ -176,6 +180,7 @@ final class FakeParakeetRuntime: ParakeetRuntime, @unchecked Sendable {
     }
 
     fileprivate func recordHint(_ hint: String?) { lock.withLock { lastLanguageHint = .some(hint) } }
+    fileprivate func recordFillerWordFlag(_ flag: Bool) { lock.withLock { _fillerWordFlags.append(flag) } }
     fileprivate func recordPass(samples: [Float]) {
         lock.withLock { _decodedPasses.append((samples.count, samples.map(abs).max() ?? 0)) }
     }
@@ -187,6 +192,10 @@ final class FakeParakeetRuntime: ParakeetRuntime, @unchecked Sendable {
         let runtime: FakeParakeetRuntime
         init(runtime: FakeParakeetRuntime) { self.runtime = runtime }
         func transcribe(samples: [Float], languageHint: String?) async throws -> ParakeetTranscript {
+            try await transcribe(samples: samples, languageHint: languageHint, removeFillerWords: false)
+        }
+        func transcribe(samples: [Float], languageHint: String?, removeFillerWords: Bool) async throws -> ParakeetTranscript {
+            runtime.recordFillerWordFlag(removeFillerWords)
             runtime.recordPass(samples: samples)
             if let gate = runtime.warmUpGate {
                 await gate.waitUntilOpen()

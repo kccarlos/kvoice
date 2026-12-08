@@ -23,6 +23,10 @@ struct ModelsInUseCard: View {
                         column(Text("Transcription language", bundle: .module)) { language }
                         column(Text("Placement", bundle: .module)) { placement }
                     }
+                    if speechModels.offersFillerWordRemoval {
+                        Rectangle().fill(Color.kv.line).frame(height: 1)
+                        fillerWords
+                    }
                 }
                 .background(Color.kv.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -118,6 +122,18 @@ struct ModelsInUseCard: View {
             }
         }
         .accessibilityHint(Text("Auto-detect keeps mixed-language dictation as spoken; a fixed language is a hint to the model.", bundle: .module))
+    }
+
+    /// 0.2.1: Cohere Transcribe 2.0's clean mode, shown only while a model
+    /// that has one is in use.
+    private var fillerWords: some View {
+        Toggle(isOn: $speechModels.removeFillerWords) {
+            Text("Remove filler words", bundle: .module)
+            Text("Cohere models leave out filler words such as “um” and “uh” themselves. Off keeps every word you said.", bundle: .module)
+        }
+        .toggleStyle(KVRowToggleStyle())
+        .padding(.vertical, 14)
+        .padding(.horizontal, 20)
     }
 
     private var placement: some View {

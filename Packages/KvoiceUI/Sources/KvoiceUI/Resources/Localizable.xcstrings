@@ -2085,6 +2085,16 @@
         }
       }
     },
+    "Cohere models leave out filler words such as “um” and “uh” themselves. Off keeps every word you said.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere 模型会自行删去语气词，例如英语的“um”和“uh”。关闭则保留你说的每一个字。"
+          }
+        }
+      }
+    },
     "CPU (KVoice)": {
       "localizations": {
         "zh-Hans": {
@@ -9481,6 +9491,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "要移除词典中的所有词条吗？"
+          }
+        }
+      }
+    },
+    "Remove filler words": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去除语气词"
           }
         }
       }

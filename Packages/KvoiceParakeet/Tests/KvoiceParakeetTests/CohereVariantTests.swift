@@ -77,62 +77,63 @@ final class CohereVariantTests: XCTestCase {
     }
 
     func testComputeUnitChoices() {
-        // The Nano's INT8 encoder is refused on GPU + CPU (the Unified
-        // precedent; it ran on 2026-12-08, more slowly, and lifting the
-        // refusal is an owner decision). All stays allowed although Core ML
-        // may put the INT8 encoder on the GPU there (KNOWN_ISSUES). CPU only stays allowed: measured correct on English and
-        // Chinese, unlike Paraformer. The FP16 full model takes every choice.
-        XCTAssertFalse(ParakeetModelVariant.cohereTranscribe2Nano.supportsComputeUnits(.gpuAndCPU))
-        XCTAssertTrue(ParakeetModelVariant.cohereTranscribe2Nano.supportsComputeUnits(.neuralEngineAndCPU))
-        XCTAssertTrue(ParakeetModelVariant.cohereTranscribe2Nano.supportsComputeUnits(.all))
-        XCTAssertTrue(ParakeetModelVariant.cohereTranscribe2Nano.supportsComputeUnits(.cpuOnly))
+        // Every choice is allowed on both models since 0.2.1. The Nano's INT8
+        // encoder was refused on GPU + CPU (the Unified precedent) until it
+        // was measured there on 2026-12-08: no abort, the same text as the
+        // Neural Engine, slower. All stays allowed although Core ML may put
+        // the INT8 encoder on the GPU there (KNOWN_ISSUES). CPU only gave
+        // correct English and Chinese, unlike Paraformer. The FP16 full
+        // model takes every choice.
         for units in SpeechComputeUnits.allCases {
+            XCTAssertTrue(ParakeetModelVariant.cohereTranscribe2Nano.supportsComputeUnits(units), units.rawValue)
             XCTAssertTrue(ParakeetModelVariant.cohereTranscribe2.supportsComputeUnits(units), units.rawValue)
         }
     }
 
-    func testTheEngineRefusesTheNanoUnderGPUAndCPUBeforeAnyRuntimeCall() async throws {
-        let message = ParakeetTranscriptionError.computeUnitsUnsupported(.cohereTranscribe2Nano, .gpuAndCPU).errorDescription ?? ""
-        XCTAssertTrue(message.hasPrefix("cohere-transcribe-2.0-nano cannot run under GPU + CPU"), message)
-        XCTAssertTrue(message.contains("not offered on that device yet"), message)
-        XCTAssertFalse(message.contains("it runs"), "the refusal must not say the choice works: \(message)")
-        XCTAssertTrue(message.hasSuffix("Choose Neural Engine + CPU, All, CPU only in Speech Models › Runtime."), message)
-
+    func testTheEngineReloadsTheNanoUnderGPUAndCPU() async throws {
         let fixture = try fixture(.cohereTranscribe2Nano)
         let runtime = FakeParakeetRuntime()
         let engine = ParakeetTranscriptionEngine(runtime: runtime, trustedReleases: [fixture.anchor])
         try await engine.load(fixture.package)
-        do {
-            try await engine.setComputeUnits(.gpuAndCPU)
-            XCTFail("expected computeUnitsUnsupported")
-        } catch let error as ParakeetTranscriptionError {
-            XCTAssertEqual(error, .computeUnitsUnsupported(.cohereTranscribe2Nano, .gpuAndCPU))
-        }
+        try await engine.setComputeUnits(.gpuAndCPU)
         let units = await engine.currentComputeUnits
-        XCTAssertEqual(units, .neuralEngineAndCPU, "the stored choice is unchanged")
-        XCTAssertEqual(runtime.batchConfigurations.count, 1, "no reload was attempted")
+        XCTAssertEqual(units, .gpuAndCPU, "the choice is stored")
+        XCTAssertEqual(runtime.batchConfigurations.map(\.computeUnits), [.neuralEngineAndCPU, .gpuAndCPU],
+                       "the resident Nano is reloaded under GPU + CPU")
         let loaded = await engine.loadedModelID
-        XCTAssertEqual(loaded, KvoiceFluidAudioModels.cohereTranscribe2NanoModelID, "the resident model stays")
+        XCTAssertEqual(loaded, KvoiceFluidAudioModels.cohereTranscribe2NanoModelID, "the Nano stays resident")
 
-        // A persisted GPU + CPU choice refuses the load the same way.
+        // A persisted GPU + CPU choice loads the Nano straight under it.
         let cold = ParakeetTranscriptionEngine(runtime: runtime, trustedReleases: [fixture.anchor])
         try await cold.setComputeUnits(.gpuAndCPU)
-        do {
-            try await cold.load(fixture.package)
-            XCTFail("expected computeUnitsUnsupported")
-        } catch let error as ParakeetTranscriptionError {
-            XCTAssertEqual(error, .computeUnitsUnsupported(.cohereTranscribe2Nano, .gpuAndCPU))
-        }
-        if case .error = await cold.state {} else { XCTFail("expected an error state") }
-        XCTAssertFalse(runtime.batchConfigurations.contains { $0.computeUnits == .gpuAndCPU },
-                       "the runtime is never asked to build the Nano under GPU + CPU")
+        try await cold.load(fixture.package)
+        XCTAssertEqual(runtime.batchConfigurations.last?.computeUnits, .gpuAndCPU)
+        let coldLoaded = await cold.loadedModelID
+        XCTAssertEqual(coldLoaded, KvoiceFluidAudioModels.cohereTranscribe2NanoModelID)
 
-        // The full 2.0 (FP16) is not refused.
+        // The full 2.0 (FP16) accepts it as before.
         let full = try self.fixture(.cohereTranscribe2)
         let fullEngine = ParakeetTranscriptionEngine(runtime: runtime, trustedReleases: [full.anchor])
         try await fullEngine.setComputeUnits(.gpuAndCPU)
         try await fullEngine.load(full.package)
         XCTAssertEqual(runtime.batchConfigurations.last?.computeUnits, .gpuAndCPU)
+    }
+
+    // MARK: Remove filler words (0.2.1)
+
+    func testTheFillerWordChoiceReachesTheRuntimePerPassWithoutAReload() async throws {
+        let fixture = try fixture(.cohereTranscribe2Nano)
+        let runtime = FakeParakeetRuntime()
+        let engine = ParakeetTranscriptionEngine(runtime: runtime, trustedReleases: [fixture.anchor])
+        try await engine.load(fixture.package)
+        XCTAssertEqual(runtime.fillerWordFlags, [false], "the warm-up pass is verbatim")
+
+        _ = try await engine.transcribe(TranscriptionRequest(jobID: JobID(), audio: makeRecording(), removeFillerWords: true)) { _ in }
+        _ = try await engine.transcribe(TranscriptionRequest(jobID: JobID(), audio: makeRecording())) { _ in }
+        _ = try await engine.transcribe(TranscriptionRequest(jobID: JobID(), audio: makeRecording(), removeFillerWords: true)) { _ in }
+
+        XCTAssertEqual(runtime.fillerWordFlags, [false, true, false, true], "each pass carries its own request's choice")
+        XCTAssertEqual(runtime.batchConfigurations.count, 1, "switching the mode never reloads the model")
     }
 
     // MARK: Capped windows (a window that hit the decode budget)

@@ -180,6 +180,9 @@ final class LiveNemotronPromptDictionaryTests: XCTestCase {
 /// Neural Engine + CPU); `KVOICE_LIVE_BYPASS_REFUSAL=1` runs it straight on
 /// the runtime even when the engine refuses that choice, so a refusal can be
 /// re-measured — one choice per process, since a refused path may abort it.
+/// `KVOICE_LIVE_REMOVE_FILLERS=1` sets `TranscriptionRequest.removeFillerWords`
+/// (Cohere Transcribe 2.0's clean mode; other models ignore it), so the
+/// verbatim and clean transcripts of one clip can be compared.
 final class LiveParakeetAudioFileTests: XCTestCase {
     func testTranscribeTheGivenFileWithTheGivenHint() async throws {
         let environment = ProcessInfo.processInfo.environment
@@ -206,6 +209,7 @@ final class LiveParakeetAudioFileTests: XCTestCase {
 
         let hint = environment["KVOICE_LIVE_LANGUAGE"]
         let units = environment["KVOICE_LIVE_RUNTIME_UNITS"].flatMap(SpeechComputeUnits.init(rawValue:)) ?? .default
+        let removeFillerWords = environment["KVOICE_LIVE_REMOVE_FILLERS"] == "1"
         let clock = ContinuousClock()
         // The Runtime card's memory figure (`phys_footprint`), before the
         // load and after the transcription: what the graphs cost resident.
@@ -227,7 +231,9 @@ final class LiveParakeetAudioFileTests: XCTestCase {
             ))
             load = clock.now - loadStart
             let start = clock.now
-            let transcript = try await decoder.transcribe(samples: Array(samples), languageHint: variant.runtimeLanguageHint(for: hint))
+            let transcript = try await decoder.transcribe(
+                samples: Array(samples), languageHint: variant.runtimeLanguageHint(for: hint), removeFillerWords: removeFillerWords
+            )
             wall = clock.now - start
             footprintAfter = telemetry.memoryFootprintBytes() ?? 0
             text = transcript.text
@@ -239,7 +245,9 @@ final class LiveParakeetAudioFileTests: XCTestCase {
             try await engine.load(package)
             load = await engine.runtimeStatistics.lastLoadDuration
             let start = clock.now
-            let result = try await engine.transcribe(TranscriptionRequest(jobID: UUID(), audio: recording, languageHint: hint)) { _ in }
+            let result = try await engine.transcribe(TranscriptionRequest(
+                jobID: UUID(), audio: recording, languageHint: hint, removeFillerWords: removeFillerWords
+            )) { _ in }
             wall = clock.now - start
             footprintAfter = telemetry.memoryFootprintBytes() ?? 0
             text = result.text
@@ -255,7 +263,8 @@ final class LiveParakeetAudioFileTests: XCTestCase {
         let audioSeconds = Double(samples.count) / 16_000
         let wallSeconds = Double(wall.components.seconds) + Double(wall.components.attoseconds) / 1e18
         print(
-            "[live-audio] \(entry.id) \(units.rawValue) hint \(hint ?? "auto"): reported language \(reported ?? "none"), "
+            "[live-audio] \(entry.id) \(units.rawValue) hint \(hint ?? "auto") "
+            + "\(removeFillerWords ? "clean" : "verbatim"): reported language \(reported ?? "none"), "
             + "\(text.count) characters, audio \(String(format: "%.1f", audioSeconds)) s, load \(load.map { "\($0)" } ?? "n/a"), "
             + "transcribe \(String(format: "%.2f", wallSeconds)) s, rtf \(String(format: "%.3f", wallSeconds / audioSeconds)), "
             + "footprint +\((Int64(footprintAfter) - Int64(footprintBefore)) / 1_048_576) MB (\(footprintAfter / 1_048_576) MB total), "

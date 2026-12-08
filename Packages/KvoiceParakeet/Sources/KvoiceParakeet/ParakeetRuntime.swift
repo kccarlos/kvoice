@@ -77,6 +77,11 @@ public protocol ParakeetBatchDecoder: Sendable {
     /// `languageHint` is already filtered to a code the variant accepts, or
     /// nil for auto-detect.
     func transcribe(samples: [Float], languageHint: String?) async throws -> ParakeetTranscript
+    /// The same pass with `TranscriptionRequest.removeFillerWords`: a
+    /// decoder whose model has a clean mode (Cohere Transcribe 2.0) maps it
+    /// to that mode for this pass only, with no reload. Every other decoder
+    /// keeps the default, which ignores the flag.
+    func transcribe(samples: [Float], languageHint: String?, removeFillerWords: Bool) async throws -> ParakeetTranscript
     func unload() async
     /// A streaming session over *this decoder's* resident graphs, for a
     /// model whose one pipeline serves both modes (Nemotron), or nil when
@@ -88,6 +93,10 @@ public protocol ParakeetBatchDecoder: Sendable {
 
 extension ParakeetBatchDecoder {
     public func makeStreamingSession(languageHint _: String?) async throws -> (any ParakeetStreamingSession)? { nil }
+
+    public func transcribe(samples: [Float], languageHint: String?, removeFillerWords _: Bool) async throws -> ParakeetTranscript {
+        try await transcribe(samples: samples, languageHint: languageHint)
+    }
 }
 
 /// A live streaming session over the Unified streaming export or the

@@ -110,6 +110,14 @@ public enum SpeechModelRuntime: String, Codable, Sendable, Equatable, CaseIterab
     public var hasComputeUnitChoice: Bool {
         self != .appleSpeech
     }
+
+    /// Whether the model can drop filler words and false starts itself when
+    /// `TranscriptionRequest.removeFillerWords` asks (0.2.1): Cohere
+    /// Transcribe 2.0's clean mode, a prompt token, so no reload. The
+    /// Speech Models page shows the "Remove filler words" toggle only then.
+    public var offersFillerWordRemoval: Bool {
+        self == .fluidAudioCohereTranscribe
+    }
 }
 
 /// ADR-025: where a catalog entry's weights come from and who verifies

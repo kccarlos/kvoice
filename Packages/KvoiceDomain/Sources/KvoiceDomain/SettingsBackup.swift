@@ -159,6 +159,7 @@ extension AppSettings {
         ("addSpaceAfterInsertion", { $0.addSpaceAfterInsertion == $1.addSpaceAfterInsertion }),
         ("automaticTextFormatting", { $0.automaticTextFormatting == $1.automaticTextFormatting }),
         ("voiceActivityDetectionEnabled", { $0.voiceActivityDetectionEnabled == $1.voiceActivityDetectionEnabled }),
+        ("removeFillerWords", { $0.removeFillerWords == $1.removeFillerWords }),
         ("speechComputeUnits", { $0.speechComputeUnits == $1.speechComputeUnits }),
         ("freeModelMemoryUnderCriticalPressure", { $0.freeModelMemoryUnderCriticalPressure == $1.freeModelMemoryUnderCriticalPressure }),
         ("interfaceLanguage", { $0.interfaceLanguage == $1.interfaceLanguage }),

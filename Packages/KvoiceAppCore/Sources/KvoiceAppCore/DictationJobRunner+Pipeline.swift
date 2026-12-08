@@ -60,7 +60,10 @@ extension DictationJobRunner {
                 task: .transcribe,
                 // ADR-018: the snapshot's dictionary, so a list edited while
                 // the job runs does not change what this job's model sees.
-                initialPrompt: settingsSnapshot.flatMap { DictionaryPrompt.render($0.dictionary) }
+                initialPrompt: settingsSnapshot.flatMap { DictionaryPrompt.render($0.dictionary) },
+                // 0.2.1: the snapshot's filler-word choice; only a model with
+                // a clean mode (Cohere Transcribe 2.0) acts on it.
+                removeFillerWords: settingsSnapshot?.removeFillerWords ?? false
             )
             let result: TranscriptionResult
             do {

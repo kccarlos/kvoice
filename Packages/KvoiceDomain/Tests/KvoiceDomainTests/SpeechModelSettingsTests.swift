@@ -30,6 +30,34 @@ final class SpeechModelSettingsTests: XCTestCase {
         XCTAssertEqual(older, AppSettings())
     }
 
+    /// 0.2.1: "Remove filler words" is off unless the user turned it on —
+    /// absent from every earlier settings file — and survives a round trip.
+    func testRemoveFillerWordsDefaultsOffAndRoundTrips() throws {
+        XCTAssertFalse(AppSettings().removeFillerWords)
+        let legacy = Data("{\"schemaVersion\":1,\"voiceActivityDetectionEnabled\":false}".utf8)
+        let older = try JSONDecoder().decode(AppSettings.self, from: legacy)
+        XCTAssertFalse(older.removeFillerWords, "a file written before 0.2.1 keeps every word")
+        XCTAssertFalse(older.voiceActivityDetectionEnabled, "the keys beside it still load")
+
+        var settings = AppSettings()
+        settings.removeFillerWords = true
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        XCTAssertTrue(decoded.removeFillerWords)
+        XCTAssertEqual(decoded, settings)
+        XCTAssertEqual(settings.diff(from: AppSettings()).changedFieldCount, 1, "the import summary counts it")
+    }
+
+    func testOnlyCohereTranscribeOffersFillerWordRemoval() {
+        for runtime in SpeechModelRuntime.allCases {
+            XCTAssertEqual(runtime.offersFillerWordRemoval, runtime == .fluidAudioCohereTranscribe, runtime.rawValue)
+        }
+        let request = TranscriptionRequest(
+            jobID: JobID(),
+            audio: AudioRecording(samples: [], duration: .zero, peakLevelDBFS: -60, clippedFrameCount: 0)
+        )
+        XCTAssertFalse(request.removeFillerWords, "a request keeps every word unless asked")
+    }
+
     func testCatalogResolvesDefaultAndFallsBackToRecommended() throws {
         let standard = SpeechModelCatalogEntry(
             id: "standard", displayName: "Whisper v3 Turbo", variantName: "Standard",

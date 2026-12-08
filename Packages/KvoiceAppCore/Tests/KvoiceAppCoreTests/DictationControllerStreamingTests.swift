@@ -219,11 +219,55 @@ final class DictationControllerStreamingTests: XCTestCase {
         XCTAssertEqual(prompts, [nil])
     }
 
-    private func settings(mode: SpeechTranscriptionMode, language: String?, terms: [String] = []) -> AppSettings {
+    /// 0.2.1: "Remove filler words" reaches the batch request from the job's
+    /// snapshot, so a toggle flipped mid-job applies from the next job.
+    func testTheJobsFillerWordChoiceReachesTheBatchPass() async throws {
+        let engine = FakeStreamingTranscriptionEngine(result: transcript("we should meet on Tuesday"))
+        let settingsStore = FakeSettingsRepository(settings: settings(mode: .batch, language: nil, removeFillerWords: true))
+        let controller = DictationController(
+            audio: FakeStreamingAudioCaptureService(),
+            transcription: engine,
+            insertion: FakeTextInsertionService(target: target),
+            settings: settingsStore
+        )
+
+        _ = await controller.handleShortcut(.keyDown, mode: .pushToTalk)
+        try await settingsStore.save(settings(mode: .batch, language: nil, removeFillerWords: false))
+        _ = await controller.handleShortcut(.keyUp, mode: .pushToTalk)
+        await controller.waitForCompletion()
+        _ = await controller.handleShortcut(.keyDown, mode: .pushToTalk)
+        _ = await controller.handleShortcut(.keyUp, mode: .pushToTalk)
+        await controller.waitForCompletion()
+
+        let flags = await engine.receivedFillerWordFlags
+        XCTAssertEqual(flags, [true, false], "the first job keeps its snapshot; the second sees the change")
+    }
+
+    func testFillerWordsAreKeptByDefault() async throws {
+        let engine = FakeStreamingTranscriptionEngine(result: transcript("plain"))
+        let controller = DictationController(
+            audio: FakeStreamingAudioCaptureService(),
+            transcription: engine,
+            insertion: FakeTextInsertionService(target: target),
+            settings: FakeSettingsRepository(settings: settings(mode: .batch, language: nil))
+        )
+
+        _ = await controller.handleShortcut(.keyDown, mode: .pushToTalk)
+        _ = await controller.handleShortcut(.keyUp, mode: .pushToTalk)
+        await controller.waitForCompletion()
+
+        let flags = await engine.receivedFillerWordFlags
+        XCTAssertEqual(flags, [false])
+    }
+
+    private func settings(
+        mode: SpeechTranscriptionMode, language: String?, terms: [String] = [], removeFillerWords: Bool = false
+    ) -> AppSettings {
         AppSettings(
             ai: AIEndpointSettings(mode: .off, modelID: "kvoice-fixture"),
             transcriptionLanguage: language,
             speechModelModes: ["fixture-model": mode],
+            removeFillerWords: removeFillerWords,
             dictionary: DictionarySettings(terms: terms)
         )
     }

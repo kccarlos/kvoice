@@ -79,6 +79,8 @@ public enum SettingsIntent: Equatable, Sendable {
     /// `nil` is auto-detect.
     case setTranscriptionLanguage(String?, origin: SettingsOrigin)
     case setVoiceActivityDetection(Bool, origin: SettingsOrigin)
+    /// Speech Models › In use: Cohere Transcribe 2.0's clean mode (0.2.1).
+    case setRemoveFillerWords(Bool, origin: SettingsOrigin)
     /// Written after the engine reloaded under the new units, so a failed
     /// reload never persists a choice that does not run (`AppDelegate+Runtime`).
     case setSpeechComputeUnits(SpeechComputeUnits, origin: SettingsOrigin)
@@ -116,7 +118,8 @@ public enum SettingsIntent: Equatable, Sendable {
              .setDictionary(_, let origin), .setHistoryEnabled(_, let origin),
              .setDataPrivacy(_, _, _, let origin), .setDefaultSpeechModel(_, let origin),
              .setSpeechModelMode(_, _, let origin), .setTranscriptionLanguage(_, let origin),
-             .setVoiceActivityDetection(_, let origin), .setSpeechComputeUnits(_, let origin),
+             .setVoiceActivityDetection(_, let origin), .setRemoveFillerWords(_, let origin),
+             .setSpeechComputeUnits(_, let origin),
              .setSelectedModel(_, let origin), .resetToDefault(_, let origin),
              .replaceAll(_, let origin), .resetPreferences(let origin):
             return origin
@@ -144,6 +147,7 @@ public enum SettingsIntent: Equatable, Sendable {
         case .setSpeechModelMode: return "setSpeechModelMode"
         case .setTranscriptionLanguage: return "setTranscriptionLanguage"
         case .setVoiceActivityDetection: return "setVoiceActivityDetection"
+        case .setRemoveFillerWords: return "setRemoveFillerWords"
         case .setSpeechComputeUnits: return "setSpeechComputeUnits"
         case .setSelectedModel: return "setSelectedModel"
         case .resetToDefault: return "resetToDefault"

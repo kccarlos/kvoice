@@ -221,21 +221,19 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
     /// non-finite output, the same text under all four (numbers in the
     /// Changelog), so every choice is allowed.
     ///
-    /// Cohere Transcribe 2.0 Nano's INT8 encoder is refused under GPU + CPU
-    /// on the Unified precedent (Core ML hands quantised ops to MPSGraph,
-    /// which aborted the process for Unified); its recommended path is the
-    /// Neural Engine. Measured on 2026-12-08 (an M-series Mac with 16 GB,
-    /// one process per run, past this guard): no abort, both graphs planned
-    /// 100 % on the GPU, the same text as the Neural Engine on English and
-    /// Chinese clips, slower (RTF 0.26–0.90). Lifting the refusal is an
-    /// open owner decision. CPU only gave correct text too (RTF ~0.22), so
-    /// it stays allowed. The full 2.0 is FP16 throughout and gave the same
-    /// text under all four choices, so every choice is allowed.
+    /// Cohere Transcribe 2.0 Nano's INT8 encoder was refused under GPU + CPU
+    /// on the Unified precedent until 0.2.1. Measured on 2026-12-08 (an
+    /// M-series Mac with 16 GB, one process per run, past the old guard): no
+    /// abort, both graphs planned 100 % on the GPU, the same text as the
+    /// Neural Engine on English and Chinese clips, slower (RTF 0.26–0.90).
+    /// The owner lifted the refusal the same day, so every choice is
+    /// allowed; the Neural Engine stays the recommended path. CPU only gave
+    /// correct text too (RTF ~0.22). The full 2.0 is FP16 throughout and
+    /// gave the same text under all four choices.
     public func supportsComputeUnits(_ units: SpeechComputeUnits) -> Bool {
         switch (self, units) {
         case (.unifiedEN, .gpuAndCPU): return false
         case (.paraformerLargeZh, .gpuAndCPU), (.paraformerLargeZh, .cpuOnly): return false
-        case (.cohereTranscribe2Nano, .gpuAndCPU): return false
         default: return true
         }
     }
@@ -247,9 +245,8 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
             return "its quantized encoder is not supported on that device by Core ML"
         case .paraformerLargeZh:
             return "its encoder returns NaN off the Neural Engine (there is no fp32 export), which decodes as an empty transcript"
-        case .cohereTranscribe2Nano:
-            return "its quantized encoder is not offered on that device yet"
-        case .tdtV3, .nemotronMultilingual, .senseVoiceSmall, .parakeetEOU, .cohereTranscribe2:
+        case .tdtV3, .nemotronMultilingual, .senseVoiceSmall, .parakeetEOU,
+             .cohereTranscribe2Nano, .cohereTranscribe2:
             return "its graphs cannot run there"
         }
     }

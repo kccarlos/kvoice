@@ -18,6 +18,8 @@ public actor FakeStreamingTranscriptionEngine: StreamingTranscriptionEngine {
     /// The `initialPrompt` of each `beginStreaming` / `transcribe` call, in
     /// order (ADR-018: the controller threads the job's dictionary).
     public private(set) var receivedInitialPrompts: [String?] = []
+    /// `removeFillerWords` of each batch `transcribe` request, in order.
+    public private(set) var receivedFillerWordFlags: [Bool] = []
 
     public let capabilities: TranscriptionCapabilities
     public private(set) var loadedModelID: ModelID?
@@ -108,6 +110,7 @@ public actor FakeStreamingTranscriptionEngine: StreamingTranscriptionEngine {
     ) async throws -> TranscriptionResult {
         calls.append(.transcribe(request.jobID, languageHint: request.languageHint))
         receivedInitialPrompts.append(request.initialPrompt)
+        receivedFillerWordFlags.append(request.removeFillerWords)
         await events(.phase(.finalizing))
         try Task.checkCancellation()
         if let failure { throw failure }

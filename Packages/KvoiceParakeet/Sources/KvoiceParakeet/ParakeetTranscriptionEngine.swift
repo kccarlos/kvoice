@@ -427,10 +427,11 @@ public actor ParakeetTranscriptionEngine: StreamingTranscriptionEngine {
         await events(.phase(.decoding))
 
         let hint = variant.runtimeLanguageHint(for: request.languageHint)
+        let removeFillerWords = request.removeFillerWords
         let samples = Array(request.audio.samples)
         let inferenceStart = clock.now
         let runtimeTask = Task { [decoder] in
-            try await decoder.transcribe(samples: samples, languageHint: hint)
+            try await decoder.transcribe(samples: samples, languageHint: hint, removeFillerWords: removeFillerWords)
         }
         let transcript = try await withTaskCancellationHandler(operation: {
             try await runtimeTask.value

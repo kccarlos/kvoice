@@ -347,6 +347,50 @@ final class SpeechModelsViewModelTests: XCTestCase {
         ])
     }
 
+    /// 0.2.1: the "Remove filler words" row applies only while a model with
+    /// a clean mode (Cohere Transcribe 2.0) is the default, and the toggle
+    /// commits through the host like the other rows.
+    func testRemoveFillerWordsAppliesOnlyToCohereAndCommitsThroughTheHost() {
+        let cohere = SpeechModelCatalogEntry(
+            id: "cohere", displayName: "Cohere Transcribe 2.0", variantName: "Nano",
+            family: "cohere-transcribe-2.0-nano", runtime: .fluidAudioCohereTranscribe, hosting: .onDevice,
+            supportsStreaming: false, supportsBatch: true, downloadBytes: 530_000_000,
+            languageCodes: ["en", "zh"], languageSummary: "14 languages", summary: "Cohere.", isRecommended: false,
+            revision: "rev", manifestResource: "cohere", manifestSHA256: String(repeating: "e", count: 64)
+        )
+        func snapshot(defaultID: ModelID) -> SpeechModelsSnapshot {
+            SpeechModelsSnapshot(
+                catalog: SpeechModelCatalog(entries: [standard, cohere]),
+                states: ["standard": .ready(summary("standard")), "cohere": .ready(summary("cohere"))],
+                defaultModelID: defaultID,
+                residentModelID: defaultID,
+                dictationIsActive: false,
+                activity: .idle
+            )
+        }
+        let harness = SettingsProjectionTestHarness()
+
+        let whisper = SpeechModelsViewModel(host: harness.host, snapshot: snapshot(defaultID: "standard"), snapshotProvider: { nil })
+        XCTAssertFalse(whisper.offersFillerWordRemoval, "Whisper has no clean mode: the row is hidden")
+
+        let model = SpeechModelsViewModel(host: harness.host, snapshot: snapshot(defaultID: "cohere"), snapshotProvider: { nil })
+        XCTAssertTrue(model.offersFillerWordRemoval)
+        XCTAssertFalse(model.removeFillerWords, "off by default: every word is kept")
+
+        model.removeFillerWords = true
+        XCTAssertTrue(model.removeFillerWords)
+        model.removeFillerWords = true
+        model.removeFillerWords = false
+        XCTAssertFalse(model.removeFillerWords)
+        XCTAssertEqual(harness.sent, [
+            .setRemoveFillerWords(true, origin: .page(.models)),
+            .setRemoveFillerWords(false, origin: .page(.models))
+        ], "an unchanged value sends nothing")
+
+        let empty = SpeechModelsViewModel(host: harness.host, snapshot: nil, snapshotProvider: { nil })
+        XCTAssertFalse(empty.offersFillerWordRemoval, "no catalog, no row")
+    }
+
     /// ADR-019: the four axes on the card — mode, punctuation, size,
     /// language coverage — plus the license line the CC-BY models require.
     func testCardShowsPunctuationAndLicenseWhenTheCatalogStatesThem() {

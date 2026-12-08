@@ -565,6 +565,27 @@ final class HistoryDataViewModelTests: XCTestCase {
         XCTAssertEqual(received, ["Glossary: kvoice.", "Glossary: kvoice, Cosima."])
     }
 
+    /// 0.2.1: Transcribe File and Retranscribe follow "Remove filler words"
+    /// as it stands at call time; with no hook every word is kept.
+    func testFileTranscriptionBridgeReadsTheFillerWordChoicePerCall() async throws {
+        let folder = try TemporaryFolder()
+        defer { folder.remove() }
+        let fixture = folder.url.appendingPathComponent("tone.wav")
+        try Self.writeStereoFixture(to: fixture, sampleRate: 48_000, seconds: 0.2)
+        let engine = FakeTranscriptionEngine(text: "we should meet")
+        let choice = CurrentFlag(true)
+
+        let plain = HistoryFileTranscription.transcriber(engine: engine)
+        _ = try await plain(fixture)
+        let transcriber = HistoryFileTranscription.transcriber(engine: engine, removeFillerWords: { await choice.value })
+        _ = try await transcriber(fixture)
+        await choice.set(false)
+        _ = try await transcriber(fixture)
+
+        let received = await engine.requests.map(\.removeFillerWords)
+        XCTAssertEqual(received, [false, true, false])
+    }
+
     // MARK: Helpers
 
     private func makeEntry(createdAt: Date, text: String, durationMs: Int?, audioPath: String? = nil) -> HistoryEntry {
@@ -718,5 +739,17 @@ private struct TemporaryFolder {
 
     func remove() {
         try? FileManager.default.removeItem(at: url)
+    }
+}
+
+private actor CurrentFlag {
+    private(set) var value: Bool
+
+    init(_ value: Bool) {
+        self.value = value
+    }
+
+    func set(_ value: Bool) {
+        self.value = value
     }
 }

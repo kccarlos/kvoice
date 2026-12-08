@@ -31,7 +31,7 @@ import KvoiceDomain
 /// | setHistoryEnabled | loaded | persist, applyDerivedSettings |
 /// | setDataPrivacy | loaded | persist |
 /// | setDefaultSpeechModel | loaded, no-op if unchanged | persist, refreshCatalogLimit, rebuildMenu |
-/// | setSpeechModelMode / setVoiceActivityDetection | loaded, no-op if unchanged | persist, refreshCatalogLimit |
+/// | setSpeechModelMode / setVoiceActivityDetection / setRemoveFillerWords | loaded, no-op if unchanged | persist, refreshCatalogLimit |
 /// | setTranscriptionLanguage | loaded, no-op if unchanged | persist, refreshCatalogLimit, rebuildMenu |
 /// | setSpeechComputeUnits | loaded, no-op if unchanged | persist, refreshCatalogLimit |
 /// | setSelectedModel | loaded, no-op if unchanged | persist |
@@ -190,6 +190,13 @@ public enum SettingsReducer {
         case .setVoiceActivityDetection(let enabled, _):
             if let refusal = loadedRefusal(state, intent, gate) { return refusal }
             next.voiceActivityDetectionEnabled = enabled
+            return speechModelResult(state, next)
+
+        case .setRemoveFillerWords(let enabled, _):
+            // Not idle-gated: a running job took its settings snapshot, so
+            // the change applies from the next transcription on.
+            if let refusal = loadedRefusal(state, intent, gate) { return refusal }
+            next.removeFillerWords = enabled
             return speechModelResult(state, next)
 
         case .setSpeechComputeUnits(let units, _):

@@ -9,6 +9,19 @@ without one is refused.
 
 ## Unreleased
 
+## 0.2.1 — 2026-12-08
+
+- New option for the Cohere Transcribe models: **Remove filler words**, in
+  Speech Models under the model in use. When it is on, the model itself
+  leaves out English filler words such as “um” and “uh” (Chinese fillers
+  such as 嗯 are kept for now). It is off by default, so the transcript
+  keeps every word you said. The switch appears only while a Cohere
+  model is in use, and it applies from your next dictation.
+- Cohere Transcribe 2.0 Nano can now run on the GPU + CPU setting in
+  Speech Models › Runtime details. It gives the same text there as on the
+  Neural Engine but uses more memory, so the Neural Engine stays the
+  recommended choice.
+
 ## 0.2.0 — 2026-12-08
 
 - Two new speech models in Speech Models: **Cohere Transcribe 2.0 Nano**

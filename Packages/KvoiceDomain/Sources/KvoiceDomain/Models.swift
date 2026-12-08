@@ -869,6 +869,11 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// Manage Models gear: let the streaming session cut its window at
     /// silences. Segmentation only; it never ends a recording (FR-AUD-007).
     public var voiceActivityDetectionEnabled: Bool
+    /// Speech Models › In use: ask a model that can drop filler words and
+    /// false starts itself (Cohere Transcribe 2.0's clean mode,
+    /// `SpeechModelRuntime.offersFillerWordRemoval`) to do so. Off by
+    /// default: the transcript keeps every word. Other models ignore it.
+    public var removeFillerWords: Bool
 
     // MARK: Runtime
     /// Compute devices the resident speech model may use (Speech Models ›
@@ -928,6 +933,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         addSpaceAfterInsertion: Bool = false,
         automaticTextFormatting: Bool = false,
         voiceActivityDetectionEnabled: Bool = true,
+        removeFillerWords: Bool = false,
         // MARK: Runtime
         speechComputeUnits: SpeechComputeUnits = .default,
         // MARK: Memory
@@ -964,6 +970,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         self.addSpaceAfterInsertion = addSpaceAfterInsertion
         self.automaticTextFormatting = automaticTextFormatting
         self.voiceActivityDetectionEnabled = voiceActivityDetectionEnabled
+        self.removeFillerWords = removeFillerWords
         // MARK: Runtime
         self.speechComputeUnits = speechComputeUnits
         // MARK: Memory
@@ -1010,6 +1017,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         case addSpaceAfterInsertion
         case automaticTextFormatting
         case voiceActivityDetectionEnabled
+        case removeFillerWords
         // MARK: Runtime
         case speechComputeUnits
         // MARK: Memory
@@ -1061,6 +1069,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         addSpaceAfterInsertion = try values.decodeIfPresent(Bool.self, forKey: .addSpaceAfterInsertion) ?? false
         automaticTextFormatting = try values.decodeIfPresent(Bool.self, forKey: .automaticTextFormatting) ?? false
         voiceActivityDetectionEnabled = try values.decodeIfPresent(Bool.self, forKey: .voiceActivityDetectionEnabled) ?? true
+        // 0.2.1: absent in every earlier file, which reads as verbatim.
+        removeFillerWords = try values.decodeIfPresent(Bool.self, forKey: .removeFillerWords) ?? false
         // MARK: Runtime
         speechComputeUnits = try values.decodeIfPresent(SpeechComputeUnits.self, forKey: .speechComputeUnits) ?? .default
         // MARK: Memory
@@ -1290,19 +1300,26 @@ public struct TranscriptionRequest: Sendable, Equatable {
     /// encodes it with the resident tokenizer and enforces the runtime's
     /// limit; `nil` sends no prompt.
     public let initialPrompt: String?
+    /// `AppSettings.removeFillerWords` for this job: a decode-time request
+    /// that a model able to drop filler words and false starts itself does
+    /// so (Cohere Transcribe 2.0's clean mode). No reload; engines whose
+    /// model has no such mode ignore it. `false` keeps every word.
+    public let removeFillerWords: Bool
 
     public init(
         jobID: JobID,
         audio: AudioRecording,
         languageHint: String? = nil,
         task: TranscriptionTask = .transcribe,
-        initialPrompt: String? = nil
+        initialPrompt: String? = nil,
+        removeFillerWords: Bool = false
     ) {
         self.jobID = jobID
         self.audio = audio
         self.languageHint = languageHint
         self.task = task
         self.initialPrompt = initialPrompt
+        self.removeFillerWords = removeFillerWords
     }
 }
 

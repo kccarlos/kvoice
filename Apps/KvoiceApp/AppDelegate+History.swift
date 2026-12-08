@@ -38,9 +38,17 @@ extension AppDelegate {
         historyViewModel.audioStore = composition.historyAudioStore
         // ADR-018: a transcribed file gets the dictionary too, read at call
         // time so it is the list as it stands when the file is dropped.
-        let transcribe = HistoryFileTranscription.transcriber(engine: engine) { [weak self] in
-            await MainActor.run { self.map { DictionaryPrompt.render($0.currentSettings.dictionary) } ?? nil }
-        }
+        // 0.2.1: Retranscribe and Transcribe File follow "Remove filler
+        // words" as it stands, like a dictation started now.
+        let transcribe = HistoryFileTranscription.transcriber(
+            engine: engine,
+            initialPrompt: { [weak self] in
+                await MainActor.run { self.map { DictionaryPrompt.render($0.currentSettings.dictionary) } ?? nil }
+            },
+            removeFillerWords: { [weak self] in
+                await MainActor.run { self?.currentSettings.removeFillerWords ?? false }
+            }
+        )
         // One model, one inference at a time: the engine throws
         // `inferenceInProgress` if a dictation owns it, which would surface
         // as a failed dictation. Refuse up front instead; `receiveShortcut`

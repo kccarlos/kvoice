@@ -939,9 +939,12 @@ private actor ParakeetEOUStreamingSession: ParakeetStreamingSession {
 /// Every recording goes through `transcribeLong`, which runs a single
 /// window for audio up to 35 s and overlapping windows past it. The 2.0
 /// family takes the language as a prompt token; with no hint kvoice passes
-/// `nil`, which the 2.0 models treat as "detect" (`<|unklang|>`). Verbatim
-/// mode is used, the library's default; the clean mode (fillers and false
-/// starts removed) is not exposed yet.
+/// `nil`, which the 2.0 models treat as "detect" (`<|unklang|>`). The
+/// transcript mode is a prompt token chosen per pass: verbatim (the
+/// library's default, every word kept) unless the request asks to remove
+/// filler words (`AppSettings.removeFillerWords`, 0.2.1), which selects
+/// clean (`<|clean|>`: fillers and false starts dropped by the model). No
+/// reload either way.
 private actor CohereBatchDecoder: ParakeetBatchDecoder {
     private var models: CoherePipeline.LoadedModels?
     private let pipeline = CoherePipeline()
@@ -962,6 +965,10 @@ private actor CohereBatchDecoder: ParakeetBatchDecoder {
     }
 
     func transcribe(samples: [Float], languageHint: String?) async throws -> ParakeetTranscript {
+        try await transcribe(samples: samples, languageHint: languageHint, removeFillerWords: false)
+    }
+
+    func transcribe(samples: [Float], languageHint: String?, removeFillerWords: Bool) async throws -> ParakeetTranscript {
         guard let models else { throw ASRError.notInitialized }
         guard !samples.isEmpty else { throw ASRError.invalidAudioData }
         let language = languageHint.flatMap(CohereAsrConfig.Language.init(rawValue:))
@@ -969,7 +976,7 @@ private actor CohereBatchDecoder: ParakeetBatchDecoder {
             audio: samples,
             models: models,
             language: language,
-            transcriptMode: .verbatim
+            transcriptMode: removeFillerWords ? .clean : .verbatim
         )
         // `result.cappedWindows > 0` means a window hit the decode budget
         // (~251 tokens per 35 s window on the v3 decoder) before

@@ -31,27 +31,37 @@ public struct FileTranscription: Sendable, Equatable {
 public enum HistoryFileTranscription {
     /// `initialPrompt` is read per call so a file transcribed after the
     /// dictionary changed sees the current list (ADR-018: every path sends
-    /// the dictionary). Default: no prompt.
+    /// the dictionary). Default: no prompt. `removeFillerWords` is read per
+    /// call the same way (0.2.1, `AppSettings.removeFillerWords`), so a file
+    /// follows the toggle as it stands; default off.
     public static func transcriber(
         engine: any TranscriptionEngine,
-        initialPrompt: @escaping @Sendable () async -> String? = { nil }
+        initialPrompt: @escaping @Sendable () async -> String? = { nil },
+        removeFillerWords: @escaping @Sendable () async -> Bool = { false }
     ) -> @Sendable (URL) async throws -> FileTranscription {
         { url in
             let recording = try await MediaFileDecoder.decode(url)
-            return try await transcribe(recording, with: engine, initialPrompt: await initialPrompt())
+            return try await transcribe(
+                recording,
+                with: engine,
+                initialPrompt: await initialPrompt(),
+                removeFillerWords: await removeFillerWords()
+            )
         }
     }
 
     public static func transcribe(
         _ recording: AudioRecording,
         with engine: any TranscriptionEngine,
-        initialPrompt: String? = nil
+        initialPrompt: String? = nil,
+        removeFillerWords: Bool = false
     ) async throws -> FileTranscription {
         let request = TranscriptionRequest(
             jobID: JobID(),
             audio: recording,
             task: .transcribe,
-            initialPrompt: initialPrompt
+            initialPrompt: initialPrompt,
+            removeFillerWords: removeFillerWords
         )
         let result = try await engine.transcribe(request) { _ in }
         let elapsed = result.timings.inferenceEnd - result.timings.requestStart

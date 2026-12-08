@@ -41,8 +41,15 @@ let package = Package(
         // ADR-019: the Parakeet runtime. Apache-2.0, no transitive Swift
         // packages. `traits: []` opts out of its NemoTextProcessing binary
         // xcframework (TTS text normalisation kvoice never calls), so no
-        // prebuilt third-party binary enters the build.
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.15.7", traits: [])
+        // prebuilt third-party binary enters the build. At the pinned commit
+        // it also turns off FluidAudio's `TTS` and `Diarizer` traits (whole
+        // subsystems, #990; see its Swift 6.2 package manifest), neither of
+        // which kvoice uses.
+        // ADR-019 amendment (2026-12-08): pinned to the `main` commit that
+        // added Cohere Transcribe 2.0 / 2.0 Nano (FluidAudio #1234), which no
+        // tag carries yet. A revision pin is as exact as `exact:` (one
+        // commit, no range); move back to `exact:` once a tag ships it.
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", revision: "5ce731476a5e815c42635ea79e58bf37642fcb5c", traits: [])
     ],
     targets: [
         .target(

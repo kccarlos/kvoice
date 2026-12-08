@@ -61,8 +61,9 @@ public enum ParakeetPackageValidationError: Error, Sendable, Equatable, Localize
 /// a validation error here.
 public struct ParakeetModelPackageValidator: Sendable {
     public static let runtimePackage = "FluidInference/FluidAudio"
-    /// Must equal the `exact:` pin in `Package.swift`; a test asserts it.
-    public static let runtimeVersion = "0.15.7"
+    /// Must equal the FluidAudio pin in `Package.swift` (the `revision:`
+    /// commit since the 2026-12-08 ADR-019 amendment); a test asserts it.
+    public static let runtimeVersion = "5ce731476a5e815c42635ea79e58bf37642fcb5c"
 
     private let trustedReleases: [WhisperModelReleaseTrustAnchor]
 

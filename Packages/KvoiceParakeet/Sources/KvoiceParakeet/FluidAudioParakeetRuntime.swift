@@ -48,7 +48,13 @@ import KvoiceDomain
 /// `streaming_encoder`, `decoder` and `joint_decision` plus `vocab.json`
 /// (`ParakeetEOUPipeline`); the fused decoder+joint it would also load
 /// behind `FLUID_EOU_FUSED=1` is not published in the repository and not
-/// part of the package, so that branch is unreachable.
+/// part of the package, so that branch is unreachable. Cohere Transcribe
+/// 2.0 and 2.0 Nano (2026-12-08) are driven through `CoherePipeline`, whose
+/// `loadModels(encoderDir:decoderDir:vocabDir:…)` is `MLModel.load(contentsOf:)`
+/// over `cohere_encoder.mlmodelc` and `cohere_decoder_cache_external_v3
+/// .mlmodelc` plus a read of `vocab.json`, all from the folder it is given
+/// (`CohereBatchDecoder`); kvoice never calls `CohereAsrModels`' fetch
+/// helpers, which go through `ModelHub`.
 public struct FluidAudioParakeetRuntime: ParakeetRuntime {
     public init() {
         // Before any FluidAudio loader is touched, as upstream documents.
@@ -99,6 +105,12 @@ public struct FluidAudioParakeetRuntime: ParakeetRuntime {
             )
         case .parakeetEOU:
             return try await ParakeetEOUPipeline(folder: configuration.modelFolderURL, units: configuration.computeUnits)
+        case .cohereTranscribe2Nano, .cohereTranscribe2:
+            return try await CohereBatchDecoder(
+                folder: configuration.modelFolderURL,
+                variant: configuration.variant,
+                units: configuration.computeUnits
+            )
         }
     }
 
@@ -124,6 +136,10 @@ public struct FluidAudioParakeetRuntime: ParakeetRuntime {
         case .parakeetEOU:
             // The Nemotron shape: streams over the resident pipeline.
             throw ParakeetTranscriptionError.streamingSessionUnavailable(.parakeetEOU)
+        case .cohereTranscribe2Nano, .cohereTranscribe2:
+            // A fixed 35 s encoder window with no cache-aware encoder: no
+            // partials to offer (the picker offers Batch only).
+            throw ParakeetTranscriptionError.streamingUnsupported(configuration.variant)
         }
     }
 }
@@ -872,8 +888,9 @@ private actor ParakeetEOUPipeline: ParakeetBatchDecoder {
 /// The live half of `ParakeetEOUPipeline`: partial text is the tokens
 /// decoded so far (RNNT commits, never revises), a new partial per 320 ms of
 /// audio once the first 630 ms chunk is in. `endOfUtteranceDetected` is the
-/// manager's debounced flag — sticky for the rest of the session in 0.15.7
-/// (it is cleared only by `reset()`), so the engine sees at most one
+/// manager's debounced flag — sticky for the rest of the session (cleared
+/// only by `reset()`, or by `rearm`, which the pinned commit adds and
+/// kvoice never calls; checked at 0.15.7 and at the pinned revision), so the engine sees at most one
 /// `false → true` change per session. `unload` only resets the manager; the
 /// pipeline that owns the graphs releases them.
 private actor ParakeetEOUStreamingSession: ParakeetStreamingSession {
@@ -904,5 +921,73 @@ private actor ParakeetEOUStreamingSession: ParakeetStreamingSession {
     func unload() async {
         await manager?.reset()
         manager = nil
+    }
+}
+
+// MARK: - Cohere Transcribe 2.0 / 2.0 Nano, batch
+
+/// ADR-019 amendment (2026-12-08). `CoherePipeline.loadModels(encoderDir:
+/// decoderDir:vocabDir:model:decoderVariant:computeUnits:)` is
+/// `MLModel.load(contentsOf:)` over the encoder and the v3 cache-external
+/// decoder in the given folder plus a read of its `vocab.json`; the
+/// verified package's `model/` folder is passed as all three directories.
+/// The library checks the decoder's layer and KV-head count against
+/// `model:`, so a Nano package loaded as the full model (or the reverse) is
+/// a load error, not wrong text. The user's compute units go to both graphs
+/// (FluidAudio's own default is CPU + Neural Engine for both).
+///
+/// Every recording goes through `transcribeLong`, which runs a single
+/// window for audio up to 35 s and overlapping windows past it. The 2.0
+/// family takes the language as a prompt token; with no hint kvoice passes
+/// `nil`, which the 2.0 models treat as "detect" (`<|unklang|>`). Verbatim
+/// mode is used, the library's default; the clean mode (fillers and false
+/// starts removed) is not exposed yet.
+private actor CohereBatchDecoder: ParakeetBatchDecoder {
+    private var models: CoherePipeline.LoadedModels?
+    private let pipeline = CoherePipeline()
+
+    init(folder: URL, variant: ParakeetModelVariant, units: SpeechComputeUnits) async throws {
+        guard let name = variant.cohereModelName,
+              let model = CohereAsrConfig.Model(rawValue: name) else {
+            throw ASRError.processingFailed("\(variant.rawValue) is not a Cohere Transcribe model")
+        }
+        self.models = try await CoherePipeline.loadModels(
+            encoderDir: folder,
+            decoderDir: folder,
+            vocabDir: folder,
+            model: model,
+            decoderVariant: .v3,
+            computeUnits: FluidAudioParakeetRuntime.mlComputeUnits(for: units)
+        )
+    }
+
+    func transcribe(samples: [Float], languageHint: String?) async throws -> ParakeetTranscript {
+        guard let models else { throw ASRError.notInitialized }
+        guard !samples.isEmpty else { throw ASRError.invalidAudioData }
+        let language = languageHint.flatMap(CohereAsrConfig.Language.init(rawValue:))
+        let result = try await pipeline.transcribeLong(
+            audio: samples,
+            models: models,
+            language: language,
+            transcriptMode: .verbatim
+        )
+        // `result.cappedWindows > 0` means a window hit the decode budget
+        // (~251 tokens per 35 s window on the v3 decoder) before
+        // end-of-sequence and lost its tail. The text is still returned:
+        // dropping the whole dictation would be worse than a shortened one.
+        // The count goes back as a scalar, which the engine logs
+        // (`stt.windows.capped`); telling the user is open (KNOWN_ISSUES).
+        let duration = Double(samples.count) / Double(CohereAsrConfig.sampleRate)
+        let factor = duration > 0 ? result.totalSeconds / duration : nil
+        return ParakeetTranscript(
+            text: result.text.trimmingCharacters(in: .whitespacesAndNewlines),
+            runtimeReportedRealTimeFactor: factor,
+            detectedLanguage: language?.rawValue,
+            cappedWindowCount: result.cappedWindows
+        )
+    }
+
+    func unload() async {
+        models = nil
     }
 }

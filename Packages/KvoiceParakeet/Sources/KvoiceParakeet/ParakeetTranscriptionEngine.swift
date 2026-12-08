@@ -445,6 +445,25 @@ public actor ParakeetTranscriptionEngine: StreamingTranscriptionEngine {
         statistics.lastInferenceDuration = inferenceDuration
         statistics.lastRealTimeFactor = transcript.runtimeReportedRealTimeFactor
             ?? Self.realTimeFactor(inference: inferenceDuration, audio: request.audio.duration)
+        // A window that hit the decode budget lost its tail; the shortened
+        // text is still the result. One scalar warning so the loss is
+        // visible in diagnostics (rule 3: a count, never the text). Whether
+        // to tell the user as well is open (KNOWN_ISSUES).
+        if transcript.cappedWindowCount > 0 {
+            await diagnostics?.log(
+                DiagnosticEvent(
+                    name: .sttWindowsCapped,
+                    jobID: request.jobID,
+                    result: .warning,
+                    attributes: DiagnosticAttributes(
+                        modelID: package.manifest.modelID,
+                        reason: "decodeBudgetReached",
+                        site: "transcribe",
+                        segmentCount: transcript.cappedWindowCount
+                    )
+                )
+            )
+        }
 
         // An empty transcript is a result, not a failure: the controller
         // turns it into `sttEmpty` ("nothing heard"), which is the honest

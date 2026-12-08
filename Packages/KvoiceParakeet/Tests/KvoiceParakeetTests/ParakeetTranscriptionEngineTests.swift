@@ -29,7 +29,7 @@ final class ParakeetTranscriptionEngineTests: XCTestCase {
         XCTAssertEqual(ParakeetModelVariant(manifest: tdt.package.manifest), .tdtV3)
         let unified = try fixture(.unifiedEN)
         XCTAssertEqual(ParakeetModelVariant(manifest: unified.package.manifest), .unifiedEN)
-        XCTAssertEqual(ParakeetModelVariant.allCases, [.tdtV3, .unifiedEN, .nemotronMultilingual, .senseVoiceSmall, .paraformerLargeZh, .parakeetEOU])
+        XCTAssertEqual(ParakeetModelVariant.allCases, [.tdtV3, .unifiedEN, .nemotronMultilingual, .senseVoiceSmall, .paraformerLargeZh, .parakeetEOU, .cohereTranscribe2Nano, .cohereTranscribe2])
 
         let whisper = ModelManifest(
             schemaVersion: 1, modelID: "x", family: "whisper-large-v3-turbo", format: "whisperkit-coreml",
@@ -618,7 +618,7 @@ private actor PartialCollector {
     func add(_ text: String) { partials.append(text) }
 }
 
-private actor RecordingDiagnostics: DiagnosticLogging {
+actor RecordingDiagnostics: DiagnosticLogging {
     private(set) var events: [DiagnosticEvent] = []
 
     func log(_ event: DiagnosticEvent) async {

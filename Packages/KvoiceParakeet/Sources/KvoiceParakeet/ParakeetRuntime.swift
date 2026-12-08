@@ -48,17 +48,25 @@ public struct ParakeetTranscript: Sendable, Equatable {
     /// the model emits one (Nemotron's leading language tag); nil otherwise
     /// and the engine falls back to `ParakeetModelVariant.reportedLanguage`.
     public let detectedLanguage: String?
+    /// How many decode windows hit the runtime's token budget before
+    /// end-of-sequence and so lost the end of their speech. Only Cohere
+    /// Transcribe's long-form pipeline reports it (~251 tokens per 35 s
+    /// window on the v3 decoder); 0 for every other runtime. A scalar: the
+    /// engine logs it as `stt.windows.capped`, never with text.
+    public let cappedWindowCount: Int
 
     public init(
         text: String,
         tokens: [ParakeetTokenSpan] = [],
         runtimeReportedRealTimeFactor: Double? = nil,
-        detectedLanguage: String? = nil
+        detectedLanguage: String? = nil,
+        cappedWindowCount: Int = 0
     ) {
         self.text = text
         self.tokens = tokens
         self.runtimeReportedRealTimeFactor = runtimeReportedRealTimeFactor
         self.detectedLanguage = detectedLanguage
+        self.cappedWindowCount = max(0, cappedWindowCount)
     }
 }
 

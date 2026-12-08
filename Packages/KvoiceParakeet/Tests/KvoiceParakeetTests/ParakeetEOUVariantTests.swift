@@ -64,7 +64,7 @@ final class ParakeetEOUVariantTests: XCTestCase {
         XCTAssertEqual(configuration.modelRoles["vocab.json"], .tokenizer)
         XCTAssertEqual(configuration.source.subdirectory, "320ms")
         XCTAssertEqual(configuration.tokenizer.relativeRoot, "model")
-        XCTAssertNil(configuration.modelRoles[ParakeetEOUGraph.preprocessorBundleNotDownloaded], "0.15.7 never loads it")
+        XCTAssertNil(configuration.modelRoles[ParakeetEOUGraph.preprocessorBundleNotDownloaded], "the pinned FluidAudio never loads it")
     }
 
     // MARK: Pure support
@@ -163,7 +163,7 @@ final class ParakeetEOUVariantTests: XCTestCase {
     func testStreamingRunsOverTheResidentGraphsAndSurfacesTheEndOfUtteranceScalarOnce() async throws {
         let fixture = try fixture()
         // The flag turns on after two seconds of audio and stays on, as the
-        // manager's debounced `eouDetected` does in 0.15.7.
+        // manager's debounced `eouDetected` does at the pinned revision.
         let runtime = FakeParakeetRuntime(
             streamingPartials: ["what", "what is", "what is your name"],
             decoderStreams: true,

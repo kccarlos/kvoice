@@ -75,6 +75,20 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
     /// nothing: FR-AUD-007 forbids ending a recording on silence, and the
     /// opt-in is the planned ADR-023.
     case parakeetEOU = "parakeet-realtime-eou-120m"
+    /// Cohere Transcribe 2.0 Nano (ADR-019 amendment 2026-12-08): a
+    /// FastConformer encoder (INT8 weights, the `q8/` export) with a
+    /// Transformer decoder (FP16, the static 256-slot cache-external v3
+    /// graph), driven by FluidAudio's `CoherePipeline` over one fixed
+    /// 35-second window, longer audio in overlapping windows
+    /// (`transcribeLong`). Batch only (no cache-aware encoder). 14
+    /// languages, punctuation and capitalisation; with no hint the 2.0
+    /// family detects the language itself, but does not report it.
+    case cohereTranscribe2Nano = "cohere-transcribe-2.0-nano"
+    /// Cohere Transcribe 2.0, the full model: the same shape as the Nano
+    /// with a 48-layer encoder published FP16 only (the `f16/` export;
+    /// INT8 breaks this checkpoint). The high-accuracy, high-memory entry
+    /// (FluidAudio measured ~4.2 GB resident on an M5 Pro).
+    case cohereTranscribe2 = "cohere-transcribe-2.0"
 
     /// The manifest format every FluidAudio package declares.
     public static let manifestFormat = "fluidaudio-coreml"
@@ -109,7 +123,7 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
             ]
         case .nemotronMultilingual:
             // `preprocessor.mlmodelc` is published but never loaded by
-            // 0.15.7 (native Swift mel front end), so it is not part of the
+            // the pinned FluidAudio (native Swift mel front end), so it is not part of the
             // package. `decoder_joint` is the fused inner loop the library
             // prefers; `decoder` and `joint` are its unfused fallback.
             return [
@@ -145,13 +159,23 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
             ]
         case .parakeetEOU:
             // `parakeet_eou_preprocessor.mlmodelc` is published but never
-            // loaded by 0.15.7 (native Swift mel front end); the fused
+            // loaded by the pinned FluidAudio (native Swift mel front end); the fused
             // decoder+joint the library can opt into is not published.
             return [
                 "model/" + ParakeetEOUGraph.encoderBundle,
                 "model/" + ParakeetEOUGraph.decoderBundle,
                 "model/" + ParakeetEOUGraph.jointBundle,
                 "model/" + ParakeetEOUGraph.vocabularyFile
+            ]
+        case .cohereTranscribe2Nano, .cohereTranscribe2:
+            // Both exports use the same three names. The `.mlpackage`
+            // sources published beside them are not part of the package,
+            // and there is no preprocessor graph (FluidAudio computes the
+            // mel front end in Swift).
+            return [
+                "model/" + CohereGraph.encoderBundle,
+                "model/" + CohereGraph.decoderBundle,
+                "model/" + CohereGraph.vocabularyFile
             ]
         }
     }
@@ -196,10 +220,22 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
     /// under every choice on 2026-09-16, one process each: no abort, no
     /// non-finite output, the same text under all four (numbers in the
     /// Changelog), so every choice is allowed.
+    ///
+    /// Cohere Transcribe 2.0 Nano's INT8 encoder is refused under GPU + CPU
+    /// on the Unified precedent (Core ML hands quantised ops to MPSGraph,
+    /// which aborted the process for Unified); its recommended path is the
+    /// Neural Engine. Measured on 2026-12-08 (an M-series Mac with 16 GB,
+    /// one process per run, past this guard): no abort, both graphs planned
+    /// 100 % on the GPU, the same text as the Neural Engine on English and
+    /// Chinese clips, slower (RTF 0.26–0.90). Lifting the refusal is an
+    /// open owner decision. CPU only gave correct text too (RTF ~0.22), so
+    /// it stays allowed. The full 2.0 is FP16 throughout and gave the same
+    /// text under all four choices, so every choice is allowed.
     public func supportsComputeUnits(_ units: SpeechComputeUnits) -> Bool {
         switch (self, units) {
         case (.unifiedEN, .gpuAndCPU): return false
         case (.paraformerLargeZh, .gpuAndCPU), (.paraformerLargeZh, .cpuOnly): return false
+        case (.cohereTranscribe2Nano, .gpuAndCPU): return false
         default: return true
         }
     }
@@ -211,14 +247,17 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
             return "its quantized encoder is not supported on that device by Core ML"
         case .paraformerLargeZh:
             return "its encoder returns NaN off the Neural Engine (there is no fp32 export), which decodes as an empty transcript"
-        case .tdtV3, .nemotronMultilingual, .senseVoiceSmall, .parakeetEOU:
+        case .cohereTranscribe2Nano:
+            return "its quantized encoder is not offered on that device yet"
+        case .tdtV3, .nemotronMultilingual, .senseVoiceSmall, .parakeetEOU, .cohereTranscribe2:
             return "its graphs cannot run there"
         }
     }
 
     public var supportsStreaming: Bool {
         switch self {
-        case .tdtV3, .senseVoiceSmall, .paraformerLargeZh: return false
+        case .tdtV3, .senseVoiceSmall, .paraformerLargeZh,
+             .cohereTranscribe2Nano, .cohereTranscribe2: return false
         case .unifiedEN, .nemotronMultilingual, .parakeetEOU: return true
         }
     }
@@ -235,7 +274,8 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
     /// and its vocabulary holds no punctuation piece and no capital letter.
     public var emitsPunctuation: Bool {
         switch self {
-        case .tdtV3, .unifiedEN, .nemotronMultilingual, .senseVoiceSmall: return true
+        case .tdtV3, .unifiedEN, .nemotronMultilingual, .senseVoiceSmall,
+             .cohereTranscribe2Nano, .cohereTranscribe2: return true
         case .paraformerLargeZh, .parakeetEOU: return false
         }
     }
@@ -251,6 +291,8 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
         case .senseVoiceSmall: return TranscriptionLanguage.senseVoiceSmallLanguageCodes
         case .paraformerLargeZh: return TranscriptionLanguage.paraformerLargeZhLanguageCodes
         case .parakeetEOU: return TranscriptionLanguage.parakeetEOULanguageCodes
+        case .cohereTranscribe2Nano, .cohereTranscribe2:
+            return TranscriptionLanguage.cohereTranscribe2LanguageCodes
         }
     }
 
@@ -262,7 +304,7 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
     /// is Mandarin-only like Unified and EOU are English-only, and takes none.
     public func runtimeLanguageHint(for code: String?) -> String? {
         switch self {
-        case .tdtV3, .senseVoiceSmall:
+        case .tdtV3, .senseVoiceSmall, .cohereTranscribe2Nano, .cohereTranscribe2:
             guard let code, languageCodes.contains(code) else { return nil }
             return code
         case .unifiedEN, .paraformerLargeZh, .parakeetEOU:
@@ -280,12 +322,28 @@ public enum ParakeetModelVariant: String, Sendable, Equatable, CaseIterable {
     /// no tag was emitted.
     public func reportedLanguage(forHint code: String?) -> String? {
         switch self {
-        case .tdtV3: return runtimeLanguageHint(for: code)
+        case .tdtV3, .cohereTranscribe2Nano, .cohereTranscribe2:
+            // Cohere auto-detects without a hint but does not report what
+            // it detected, so a hintless transcript has no language.
+            return runtimeLanguageHint(for: code)
         case .unifiedEN, .parakeetEOU: return "en"
         case .paraformerLargeZh: return "zh"
         case .nemotronMultilingual, .senseVoiceSmall:
             guard let code, languageCodes.contains(code) else { return nil }
             return code
+        }
+    }
+
+    // MARK: - Cohere Transcribe
+
+    /// FluidAudio's model selector name for the variant (`CohereAsrConfig
+    /// .Model.rawValue`), nil for every other variant. Kept as a string so
+    /// this file stays free of the FluidAudio import (the boundary test).
+    public var cohereModelName: String? {
+        switch self {
+        case .cohereTranscribe2Nano: return "2.0-nano"
+        case .cohereTranscribe2: return "2.0"
+        default: return nil
         }
     }
 

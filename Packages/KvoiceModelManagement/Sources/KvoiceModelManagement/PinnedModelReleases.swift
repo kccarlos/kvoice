@@ -94,8 +94,13 @@ public struct PinnedModelRelease: Sendable, Equatable {
 public enum KvoiceFluidAudioModels {
     public static let format = "fluidaudio-coreml"
     public static let runtimePackage = "FluidInference/FluidAudio"
-    /// Must equal the `exact:` pin in `Package.swift`; a test asserts it.
-    public static let runtimeVersion = "0.15.7"
+    /// Must equal the FluidAudio pin in `Package.swift`; a test asserts it.
+    /// ADR-019 amendment (2026-12-08): the pin moved from the `0.15.7` tag
+    /// to the `main` commit that added Cohere Transcribe 2.0 and 2.0 Nano
+    /// (FluidAudio #1234), because no tag carries them yet; the value is
+    /// that commit, and every FluidAudio manifest names it. Move back to an
+    /// `exact:` tag once FluidAudio releases one with the same API.
+    public static let runtimeVersion = "5ce731476a5e815c42635ea79e58bf37642fcb5c"
 
     public static let parakeetTDTv3ModelID = "parakeet-tdt-0.6b-v3-coreml"
     public static let parakeetTDTv3Family = "parakeet-tdt-0.6b-v3"
@@ -167,6 +172,34 @@ public enum KvoiceFluidAudioModels {
     public static let parakeetEOURepository = "FluidInference/parakeet-realtime-eou-120m-coreml"
     public static let parakeetEOURevision = "40a23f4c0b333aa17ad8c0f2ea47ec2347f2f355"
     public static let parakeetEOUSubdirectory = "320ms"
+
+    /// ADR-019 amendment (2026-12-08). The repository publishes two
+    /// self-contained folders: `q8/` (the INT8 encoder, 360 MB, with the
+    /// 168 MB FP16 cache-external v3 decoder and `vocab.json`; 530 MB in
+    /// all, measured from the tree on 2026-12-08) and `f16/` (an FP16
+    /// encoder with the same decoder). kvoice ships **`q8/` only**:
+    /// FluidAudio's own default for the Nano, half the size, and the INT8
+    /// weights hold up on this checkpoint (unlike the full 2.0's). The
+    /// `.mlpackage` sources beside the compiled bundles are not downloaded.
+    public static let cohereTranscribe2NanoModelID = "cohere-transcribe-2.0-nano-coreml"
+    public static let cohereTranscribe2NanoFamily = "cohere-transcribe-2.0-nano"
+    public static let cohereTranscribe2NanoRepository = "FluidInference/cohere-transcribe-2.0-nano-coreml"
+    public static let cohereTranscribe2NanoRevision = "e662d2c9cf781c4a6303f023d99999e8acfcbe87"
+    public static let cohereTranscribe2NanoSubdirectory = "q8"
+
+    /// ADR-019 amendment (2026-12-08). The full Cohere Transcribe 2.0 is
+    /// published **FP16 only**, in one `f16/` folder (the 3.95 GB encoder,
+    /// the 302 MB cache-external v3 decoder, `vocab.json`; 4.26 GB in all):
+    /// its weights do
+    /// not survive INT8 (FluidAudio measured the massive activations in
+    /// layers 3–7 and 43–47 that break it). The opt-in high-accuracy entry;
+    /// FluidAudio measured ~4.2 GB resident on an M5 Pro, so it is meant
+    /// for Macs with memory to spare beside a local LLM.
+    public static let cohereTranscribe2ModelID = "cohere-transcribe-2.0-coreml"
+    public static let cohereTranscribe2Family = "cohere-transcribe-2.0"
+    public static let cohereTranscribe2Repository = "FluidInference/cohere-transcribe-2.0-coreml"
+    public static let cohereTranscribe2Revision = "3e9a4f2e3a86282173b26554533434beae79d29e"
+    public static let cohereTranscribe2Subdirectory = "f16"
 }
 
 public enum PinnedModelReleases {
@@ -217,7 +250,8 @@ public enum PinnedModelReleases {
     /// Every release this build can download and load. The Whisper rows
     /// mirror `WhisperModelPackageValidator.knownDefinitions` (a test keeps
     /// them in step); the FluidAudio rows are ADR-019 and its 2026-09-16
-    /// amendment (Nemotron, SenseVoice, Paraformer, Parakeet EOU).
+    /// amendment (Nemotron, SenseVoice, Paraformer, Parakeet EOU) and its
+    /// 2026-12-08 amendment (Cohere Transcribe 2.0 Nano and 2.0).
     public static let all: [PinnedModelRelease] = [
         whisper(
             modelID: KvoiceManagedModel.modelID,
@@ -277,6 +311,22 @@ public enum PinnedModelReleases {
             repository: KvoiceFluidAudioModels.parakeetEOURepository,
             revision: KvoiceFluidAudioModels.parakeetEOURevision,
             subdirectory: KvoiceFluidAudioModels.parakeetEOUSubdirectory
+        ),
+        fluidAudio(
+            modelID: KvoiceFluidAudioModels.cohereTranscribe2NanoModelID,
+            runtime: .fluidAudioCohereTranscribe,
+            family: KvoiceFluidAudioModels.cohereTranscribe2NanoFamily,
+            repository: KvoiceFluidAudioModels.cohereTranscribe2NanoRepository,
+            revision: KvoiceFluidAudioModels.cohereTranscribe2NanoRevision,
+            subdirectory: KvoiceFluidAudioModels.cohereTranscribe2NanoSubdirectory
+        ),
+        fluidAudio(
+            modelID: KvoiceFluidAudioModels.cohereTranscribe2ModelID,
+            runtime: .fluidAudioCohereTranscribe,
+            family: KvoiceFluidAudioModels.cohereTranscribe2Family,
+            repository: KvoiceFluidAudioModels.cohereTranscribe2Repository,
+            revision: KvoiceFluidAudioModels.cohereTranscribe2Revision,
+            subdirectory: KvoiceFluidAudioModels.cohereTranscribe2Subdirectory
         )
     ]
 

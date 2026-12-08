@@ -8,7 +8,8 @@ import XCTest
 /// ADR-019 rule 2 (allowed surface) and rule 3 (trust model), enforced by
 /// scanning the source tree: FluidAudio is imported in exactly one file, that
 /// file never spells a FluidAudio download entry point, and the version the
-/// validator and the pinned-release table demand equals the `exact:` pin.
+/// validator and the pinned-release table demand equals the `Package.swift`
+/// pin (a `revision:` commit since the 2026-12-08 ADR-019 amendment).
 final class FluidAudioBoundaryTests: XCTestCase {
     private static var repositoryRoot: URL {
         URL(fileURLWithPath: #filePath)
@@ -83,8 +84,13 @@ final class FluidAudioBoundaryTests: XCTestCase {
 
     func testTheRuntimeVersionEveryGateDemandsEqualsThePin() throws {
         let manifest = try String(contentsOf: Self.repositoryRoot.appendingPathComponent("Package.swift"), encoding: .utf8)
-        let pin = "url: \"https://github.com/FluidInference/FluidAudio.git\", exact: \"\(ParakeetModelPackageValidator.runtimeVersion)\", traits: []"
-        XCTAssertTrue(manifest.contains(pin), "Package.swift must pin FluidAudio exactly at \(ParakeetModelPackageValidator.runtimeVersion) with traits: []")
+        let pin = "url: \"https://github.com/FluidInference/FluidAudio.git\", revision: \"\(ParakeetModelPackageValidator.runtimeVersion)\", traits: []"
+        XCTAssertTrue(manifest.contains(pin), "Package.swift must pin FluidAudio at revision \(ParakeetModelPackageValidator.runtimeVersion) with traits: []")
+        // A revision pin is a full 40-hex commit, never a branch name.
+        XCTAssertEqual(ParakeetModelPackageValidator.runtimeVersion.count, 40)
+        XCTAssertTrue(ParakeetModelPackageValidator.runtimeVersion.allSatisfy { $0.isHexDigit })
+        let resolved = try String(contentsOf: Self.repositoryRoot.appendingPathComponent("Package.resolved"), encoding: .utf8)
+        XCTAssertTrue(resolved.contains("\"revision\" : \"\(ParakeetModelPackageValidator.runtimeVersion)\""))
         XCTAssertEqual(KvoiceFluidAudioModels.runtimeVersion, ParakeetModelPackageValidator.runtimeVersion)
         XCTAssertEqual(KvoiceFluidAudioModels.runtimePackage, ParakeetModelPackageValidator.runtimePackage)
         XCTAssertEqual(KvoiceFluidAudioModels.format, ParakeetModelVariant.manifestFormat)
@@ -130,5 +136,10 @@ final class FluidAudioBoundaryTests: XCTestCase {
         XCTAssertTrue(notices.contains("NVIDIA Open Model License"))
         XCTAssertTrue(notices.contains("FluidInference/parakeet-realtime-eou-120m-coreml"))
         XCTAssertTrue(notices.contains("nvidia/parakeet_realtime_eou_120m-v1"))
+        // ADR-019 amendment (2026-12-08): both Cohere cards name Apache-2.0.
+        XCTAssertTrue(notices.contains("Cohere Transcribe 2.0"))
+        XCTAssertTrue(notices.contains("FluidInference/cohere-transcribe-2.0-nano-coreml"))
+        XCTAssertTrue(notices.contains("FluidInference/cohere-transcribe-2.0-coreml"))
+        XCTAssertTrue(notices.contains("CohereLabs/cohere-transcribe-2.0"))
     }
 }

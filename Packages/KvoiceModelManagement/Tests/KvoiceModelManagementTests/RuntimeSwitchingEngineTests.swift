@@ -88,7 +88,7 @@ final class RuntimeSwitchingEngineTests: XCTestCase {
     // MARK: - Pinned releases
 
     func testPinnedReleasesMatchExactlyAndEveryWhisperRowIsKnownToTheValidator() throws {
-        XCTAssertEqual(PinnedModelReleases.all.count, 9)
+        XCTAssertEqual(PinnedModelReleases.all.count, 11)
         for release in PinnedModelReleases.all where release.runtime == .whisperKitCoreML {
             XCTAssertTrue(WhisperModelPackageValidator.isKnownRelease(
                 modelID: release.modelID, revision: release.revision, subdirectory: release.subdirectory
@@ -103,11 +103,14 @@ final class RuntimeSwitchingEngineTests: XCTestCase {
             // The 0.6B Parakeets, SenseVoice and Paraformer publish at the
             // root; Nemotron publishes `<stack>/<tier>ms/` folders and EOU
             // `<tier>ms/` folders, and the folder is part of the pinned
-            // identity.
+            // identity. The two Cohere repositories share one runtime and
+            // differ by the precision folder (`q8/` Nano, `f16/` full).
             let subdirectory: String
-            switch release.runtime {
-            case .fluidAudioNemotronStreaming: subdirectory = "multilingual/2240ms"
-            case .fluidAudioParakeetEOU: subdirectory = "320ms"
+            switch (release.runtime, release.family) {
+            case (.fluidAudioNemotronStreaming, _): subdirectory = "multilingual/2240ms"
+            case (.fluidAudioParakeetEOU, _): subdirectory = "320ms"
+            case (.fluidAudioCohereTranscribe, "cohere-transcribe-2.0-nano"): subdirectory = "q8"
+            case (.fluidAudioCohereTranscribe, _): subdirectory = "f16"
             default: subdirectory = ""
             }
             XCTAssertEqual(release.subdirectory, subdirectory, release.modelID)
@@ -141,6 +144,20 @@ final class RuntimeSwitchingEngineTests: XCTestCase {
         XCTAssertEqual(eou.repository, "FluidInference/parakeet-realtime-eou-120m-coreml")
         XCTAssertEqual(eou.revision, "40a23f4c0b333aa17ad8c0f2ea47ec2347f2f355")
         XCTAssertEqual(eou.subdirectory, "320ms")
+        // ADR-019 amendment (2026-12-08): Cohere Transcribe 2.0 Nano (the
+        // INT8 `q8/` folder) and the full 2.0 (`f16/`, FP16 only).
+        let cohereNano = try XCTUnwrap(PinnedModelReleases.release(modelID: KvoiceFluidAudioModels.cohereTranscribe2NanoModelID))
+        XCTAssertEqual(cohereNano.runtime, .fluidAudioCohereTranscribe)
+        XCTAssertEqual(cohereNano.family, "cohere-transcribe-2.0-nano")
+        XCTAssertEqual(cohereNano.repository, "FluidInference/cohere-transcribe-2.0-nano-coreml")
+        XCTAssertEqual(cohereNano.revision, "e662d2c9cf781c4a6303f023d99999e8acfcbe87")
+        XCTAssertEqual(cohereNano.subdirectory, "q8")
+        let cohere = try XCTUnwrap(PinnedModelReleases.release(modelID: KvoiceFluidAudioModels.cohereTranscribe2ModelID))
+        XCTAssertEqual(cohere.runtime, .fluidAudioCohereTranscribe)
+        XCTAssertEqual(cohere.family, "cohere-transcribe-2.0")
+        XCTAssertEqual(cohere.repository, "FluidInference/cohere-transcribe-2.0-coreml")
+        XCTAssertEqual(cohere.revision, "3e9a4f2e3a86282173b26554533434beae79d29e")
+        XCTAssertEqual(cohere.subdirectory, "f16")
 
         let fixture = try ParakeetFixture.make(in: &temporaryURLs)
         XCTAssertEqual(PinnedModelReleases.release(matching: fixture.manifest)?.runtime, .fluidAudioParakeetTDT)
@@ -264,6 +281,40 @@ final class RuntimeSwitchingEngineTests: XCTestCase {
             "https://huggingface.co/FluidInference/parakeet-realtime-eou-120m-coreml/resolve/"
                 + "40a23f4c0b333aa17ad8c0f2ea47ec2347f2f355/320ms/streaming_encoder.mlmodelc/weights/weight.bin?download=true"
         )
+        // Cohere Transcribe 2.0 Nano and 2.0 (ADR-019 amendment 2026-12-08):
+        // the precision folder is the subdirectory segment (verified against
+        // the live host on 2026-12-08: every manifest file answered 200 at
+        // the pinned revision, and the LFS digests equal the tree API's).
+        let cohere: [(String, String, String, String)] = [
+            (KvoiceFluidAudioModels.cohereTranscribe2NanoModelID, "cohere-transcribe-2.0-nano-coreml",
+             "e662d2c9cf781c4a6303f023d99999e8acfcbe87", "q8"),
+            (KvoiceFluidAudioModels.cohereTranscribe2ModelID, "cohere-transcribe-2.0-coreml",
+             "3e9a4f2e3a86282173b26554533434beae79d29e", "f16")
+        ]
+        for (modelID, repository, revision, folder) in cohere {
+            let release = try XCTUnwrap(PinnedModelReleases.release(modelID: modelID))
+            let manifest = ModelManifest(
+                schemaVersion: 1, modelID: release.modelID, family: release.family, format: release.format,
+                workingSpaceBytes: 1,
+                source: ModelManifestSource(repository: release.repository, revision: release.revision, subdirectory: release.subdirectory),
+                runtimeCompatibility: ModelRuntimeCompatibility(swiftPackage: release.runtimePackage, exactVersion: release.runtimeVersion),
+                tokenizer: ModelTokenizer(relativeRoot: "model"), files: []
+            )
+            for (path, role) in [
+                ("cohere_encoder.mlmodelc/weights/weight.bin", ModelArtifactRole.audioEncoder),
+                ("cohere_decoder_cache_external_v3.mlmodelc/weights/weight.bin", .textDecoder),
+                ("vocab.json", .tokenizer)
+            ] {
+                let url = try provider.url(
+                    for: ModelFileDescriptor(path: "model/" + path, bytes: 1, sha256: String(repeating: "0", count: 64), role: role),
+                    manifest: manifest
+                )
+                XCTAssertEqual(
+                    url.absoluteString,
+                    "https://huggingface.co/FluidInference/\(repository)/resolve/\(revision)/\(folder)/\(path)?download=true"
+                )
+            }
+        }
         // No `tokenizer/` prefix exists for this layout.
         XCTAssertThrowsError(try provider.url(
             for: ModelFileDescriptor(path: "tokenizer/vocab.json", bytes: 1, sha256: String(repeating: "0", count: 64), role: .tokenizer),

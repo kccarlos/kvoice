@@ -53,9 +53,10 @@ or a network.
   one-file-imports-it rule for FluidAudio, FoundationModels and Speech. This
   is what keeps the domain testable without a model, a microphone or a
   window.
-- **Dependency pins are part of the contract.** WhisperKit `1.1.0`,
-  KeyboardShortcuts `3.0.1` and FluidAudio `0.15.7` are `exact:` in
-  `Package.swift`. FluidAudio is declared with `traits: []`, which leaves its
+- **Dependency pins are part of the contract.** WhisperKit `1.1.0` and
+  KeyboardShortcuts `3.0.1` are `exact:` in `Package.swift`; FluidAudio is
+  pinned to one commit (`revision:`) until a tagged release carries Cohere
+  Transcribe 2.0. FluidAudio is declared with `traits: []`, which leaves its
   optional prebuilt text-normalisation binary out of the link (and is why the
   manifest needs `swift-tools-version: 6.2`). Model downloads are verified
   against manifests generated for these exact runtime versions.

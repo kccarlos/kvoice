@@ -66,6 +66,8 @@ struct FakeParakeetPackage {
         case .senseVoiceSmall: modelID = KvoiceFluidAudioModels.senseVoiceSmallModelID
         case .paraformerLargeZh: modelID = KvoiceFluidAudioModels.paraformerLargeZhModelID
         case .parakeetEOU: modelID = KvoiceFluidAudioModels.parakeetEOUModelID
+        case .cohereTranscribe2Nano: modelID = KvoiceFluidAudioModels.cohereTranscribe2NanoModelID
+        case .cohereTranscribe2: modelID = KvoiceFluidAudioModels.cohereTranscribe2ModelID
         }
         let release = PinnedModelReleases.release(modelID: modelID)!
         let manifest = ModelManifest(

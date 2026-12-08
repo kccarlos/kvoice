@@ -9,6 +9,25 @@ without one is refused.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-08
+
+- Two new speech models in Speech Models: **Cohere Transcribe 2.0 Nano**
+  (about 530 MB) and **Cohere Transcribe 2.0** (about 4.3 GB, the most
+  accurate; it needs several gigabytes of memory while loaded, so it suits
+  Macs with memory to spare).
+  Both run on your Mac, understand 14 languages including Chinese,
+  English and Japanese, add punctuation, and can detect the language
+  themselves. They transcribe after you finish speaking, with no live
+  preview, and the dictionary does not apply to them.
+- Choosing a language in Settings, instead of Auto, is recommended for long
+  Chinese or Japanese dictation with the Cohere models.
+- **After updating, download Parakeet, Nemotron, SenseVoice, Paraformer and
+  the end-of-utterance model again.** The speech library they run on was
+  updated, so an installed copy no longer matches what this version
+  trusts: Speech Models marks it as corrupt and dictation waits until you
+  download it again. Whisper
+  and Apple Speech are not affected.
+
 ## 0.1.9 — 2026-10-22
 
 - A new app icon: the menu-bar mark — orange level bars and a white

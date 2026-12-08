@@ -111,7 +111,7 @@ public enum ParaformerGraph {
 /// The host half of the CIF predictor (Continuous Integrate-and-Fire): a
 /// port of FunASR's `cif` and of the library's own internal
 /// `ParaformerCif.integrateAndFireWithFireFrames` (which is not public in
-/// `0.15.7`, hence the port; the pinned source is the reference and the
+/// `0.15.7` nor at the pinned revision, hence the port; the pinned source is the reference and the
 /// arithmetic is line-for-line the same). Pure, so the firing rule is
 /// unit-tested on tiny vectors.
 ///

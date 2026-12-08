@@ -77,6 +77,13 @@ public struct DiagnosticEventName: RawRepresentable, Codable, Sendable, Equatabl
     /// (batch) or the streaming session's per-segment gate. Carries
     /// `reason: "trailingHallucinationDropped"` and `segmentCount`; never text.
     public static let sttSegmentsDropped = Self(rawValue: "stt.segments.dropped")
+    /// A long-form pass in which one or more decode windows hit the
+    /// runtime's token budget before end-of-sequence and lost their tail
+    /// (Cohere Transcribe, 2026-12-08). The shortened text is still
+    /// returned. Carries `reason: "decodeBudgetReached"`, `site`,
+    /// `modelID` and `segmentCount` (the number of capped windows); never
+    /// text.
+    public static let sttWindowsCapped = Self(rawValue: "stt.windows.capped")
     /// The dictionary prompt exceeded the runtime's cap and was cut (ADR-018).
     /// Attributes: `reason`, `tokenCount` (before the cut) — never the terms.
     public static let sttPromptTruncated = Self(rawValue: "stt.prompt.truncated")

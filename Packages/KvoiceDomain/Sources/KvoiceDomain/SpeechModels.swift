@@ -49,6 +49,15 @@ public enum SpeechModelRuntime: String, Codable, Sendable, Equatable, CaseIterab
     /// nothing: FR-AUD-007 forbids ending a recording on silence, and the
     /// opt-in is the planned ADR-023.
     case fluidAudioParakeetEOU = "fluidaudio-parakeet-eou"
+    /// ADR-019 amendment (2026-12-08): Cohere Transcribe 2.0 through
+    /// FluidAudio's `CoherePipeline` — a FastConformer encoder and an
+    /// autoregressive Transformer decoder over a fixed 35 s window (longer
+    /// audio is windowed by the library). One runtime for both exports, the
+    /// 2.0 Nano (INT8 encoder) and the full 2.0 (FP16 only; its weights do
+    /// not survive INT8): the same manager drives both, the variant picks
+    /// the checkpoint. Batch only, 14 languages plus auto-detect,
+    /// punctuation and capitalisation, no prompt.
+    case fluidAudioCohereTranscribe = "fluidaudio-cohere-transcribe"
     /// Reserved: Qwen3-ASR through MLX (`soniqo/speech-swift`). No adapter yet.
     case mlxQwen3ASR = "mlx-qwen3-asr"
     /// ADR-025 (2026-09-16): Apple's `SpeechAnalyzer` + `SpeechTranscriber`
@@ -67,7 +76,8 @@ public enum SpeechModelRuntime: String, Codable, Sendable, Equatable, CaseIterab
     public var isAvailableInThisBuild: Bool {
         switch self {
         case .whisperKitCoreML, .fluidAudioParakeetTDT, .fluidAudioParakeetUnified, .fluidAudioNemotronStreaming,
-             .fluidAudioSenseVoice, .fluidAudioParaformer, .fluidAudioParakeetEOU, .appleSpeech:
+             .fluidAudioSenseVoice, .fluidAudioParaformer, .fluidAudioParakeetEOU, .fluidAudioCohereTranscribe,
+             .appleSpeech:
             return true
         case .mlxQwen3ASR: return false
         }
@@ -77,7 +87,7 @@ public enum SpeechModelRuntime: String, Codable, Sendable, Equatable, CaseIterab
         switch self {
         case .whisperKitCoreML: return "WhisperKit (CoreML)"
         case .fluidAudioParakeetTDT, .fluidAudioParakeetUnified, .fluidAudioNemotronStreaming, .fluidAudioSenseVoice,
-             .fluidAudioParaformer, .fluidAudioParakeetEOU:
+             .fluidAudioParaformer, .fluidAudioParakeetEOU, .fluidAudioCohereTranscribe:
             return "FluidAudio (CoreML)"
         case .mlxQwen3ASR: return "MLX"
         case .appleSpeech: return "Apple Speech"
@@ -440,6 +450,15 @@ public struct TranscriptionLanguage: Sendable, Equatable, Hashable, Identifiable
     /// One code, so the Models section warns for every other language and
     /// the model takes no hint, like Unified.
     public static let parakeetEOULanguageCodes: [String] = ["en"]
+
+    /// ADR-019 amendment (2026-12-08): the 14 languages Cohere Transcribe
+    /// 2.0 and 2.0 Nano are trained on (the card; FluidAudio's
+    /// `CohereAsrConfig.Language`). All are Whisper codes. A hint outside the
+    /// list is dropped and the model detects the language itself
+    /// (`<|unklang|>`).
+    public static let cohereTranscribe2LanguageCodes: [String] = [
+        "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"
+    ]
 
     /// ADR-025: the Whisper codes among the 45 locales
     /// `SpeechTranscriber.supportedLocales` reported on macOS 27.0 (observed

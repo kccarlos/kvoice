@@ -19,6 +19,8 @@ func usage() {
             --release sensevoice-small-coreml
             --release paraformer-large-zh-coreml
             --release parakeet-realtime-eou-120m-coreml
+            --release cohere-transcribe-2.0-nano-coreml
+            --release cohere-transcribe-2.0-coreml
 
         """,
         stderr

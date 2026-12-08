@@ -75,7 +75,7 @@ how the editions differ.
   Mac's Neural Engine and audio is never uploaded. AI only runs when you
   turn it on, with the engine you chose.
 - **Fast, accurate local models.** Whisper large-v3-turbo by default (about a
-  hundred languages), plus Parakeet, Nemotron, SenseVoice and Paraformer,
+  hundred languages), plus Parakeet, Nemotron, SenseVoice, Paraformer and Cohere Transcribe 2.0,
   and **Apple Speech**, the recognizer built into macOS 26 and later.
 - **Free and open source.** MIT licensed. No subscription, no in-app
   purchases.

@@ -260,6 +260,7 @@ final class AppComposition {
                 .fluidAudioSenseVoice: residentParakeetEngine,
                 .fluidAudioParaformer: residentParakeetEngine,
                 .fluidAudioParakeetEOU: residentParakeetEngine,
+                .fluidAudioCohereTranscribe: residentParakeetEngine,
                 .appleSpeech: residentAppleSpeechEngine
             ])
         )

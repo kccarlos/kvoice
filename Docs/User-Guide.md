@@ -115,6 +115,8 @@ the default model is loaded into memory.
 | SenseVoice Small | Chinese, Cantonese, English, Japanese, Korean | 1.18 GB | |
 | Paraformer-large | Mandarin Chinese | 222 MB | No punctuation |
 | Parakeet Realtime EOU | English | 224 MB | No punctuation or capitals |
+| Cohere Transcribe 2.0 Nano | 14, including Chinese, English, Japanese and Korean | 530 MB | Text arrives when you stop speaking; no dictionary |
+| Cohere Transcribe 2.0 Full | Same as Nano | 4.26 GB | The most accurate; needs several gigabytes of memory while loaded |
 | Apple Speech | The languages macOS supports | Managed by macOS | macOS 26 or later. macOS downloads and stores the language files |
 
 Every download is checked against a manifest built into the app before it is

@@ -7,13 +7,15 @@ CC-BY-4.0, OpenMDW-1.1, the FunASR Model Open Source License 1.1, Apache-2.0,
 the NVIDIA Open Model License) are listed under "Speech models".
 
 Versions are pinned exactly in `Package.swift` and `Package.resolved`; the pins
-are part of the architecture contract, not a convenience.
+are part of the architecture contract, not a convenience. FluidAudio is pinned
+to one commit (`revision:`) rather than a tag since the 2026-12-08 ADR-019
+amendment, because no tagged release carries Cohere Transcribe 2.0 yet.
 
 | Dependency | Version | License | Linked into the app | Purpose |
 | --- | --- | --- | --- | --- |
 | [`argmaxinc/argmax-oss-swift`](https://github.com/argmaxinc/argmax-oss-swift) (`WhisperKit`, `ArgmaxOSS`) | `1.1.0` exact | MIT | **Yes**, by `KvoiceTranscription` | On-device Whisper inference through CoreML |
 | [`sindresorhus/KeyboardShortcuts`](https://github.com/sindresorhus/KeyboardShortcuts) | `3.0.1` exact | MIT | **Yes**, by `KvoiceHotkeys` | Global push-to-talk hotkey registration |
-| [`FluidInference/FluidAudio`](https://github.com/FluidInference/FluidAudio) | `0.15.7` exact | Apache-2.0 | **Yes**, by `KvoiceParakeet` (ADR-019) | On-device Parakeet inference through CoreML |
+| [`FluidInference/FluidAudio`](https://github.com/FluidInference/FluidAudio) | `5ce731476a5e815c42635ea79e58bf37642fcb5c` (revision, `main` after `v0.18.5`) | Apache-2.0 | **Yes**, by `KvoiceParakeet` (ADR-019) | On-device Parakeet, Nemotron, SenseVoice, Paraformer and Cohere Transcribe inference through CoreML |
 | [`apple/swift-argument-parser`](https://github.com/apple/swift-argument-parser) | `1.8.2` | Apache-2.0 | Transitive, via `argmax-oss-swift` | Command-line parsing in upstream tooling |
 
 No runtime makes a network request during dictation. The Whisper adapter
@@ -83,6 +85,8 @@ the weights carry their own upstream terms. See
 | SenseVoice Small (int8 + fp32 encoders) | FunAudioLLM / Alibaba (`FunAudioLLM/SenseVoiceSmall`, FunASR); CoreML conversion by FluidInference (`FluidInference/sensevoice-small-coreml`) | FunASR Model Open Source License 1.1 | "SenseVoice Small by FunAudioLLM / Alibaba (FunASR Model Open Source License 1.1); CoreML conversion by FluidInference." |
 | Paraformer-large zh (int8 encoder + decoder) | Alibaba DAMO Academy / FunASR (ModelScope `iic/speech_paraformer-large_asr_nat-zh-cn-16k-common-vocab8404-pytorch`); CoreML conversion by FluidInference (`FluidInference/paraformer-large-zh-coreml`) | Apache-2.0 | "Paraformer-large by Alibaba DAMO Academy / FunASR (Apache-2.0); CoreML conversion by FluidInference." |
 | Parakeet Realtime EOU 120M (`320ms/` ship) | NVIDIA (`nvidia/parakeet_realtime_eou_120m-v1`); CoreML conversion by FluidInference (`FluidInference/parakeet-realtime-eou-120m-coreml`) | NVIDIA Open Model License | "Parakeet Realtime EOU 120M by NVIDIA (NVIDIA Open Model License); CoreML conversion by FluidInference." |
+| Cohere Transcribe 2.0 Nano (`q8/` ship) | Cohere and Cohere Labs (`CohereLabs/cohere-transcribe-2.0-nano`); CoreML conversion by FluidInference (`FluidInference/cohere-transcribe-2.0-nano-coreml`) | Apache-2.0 | "Cohere Transcribe 2.0 Nano by Cohere Labs (Apache-2.0); CoreML conversion by FluidInference." |
+| Cohere Transcribe 2.0 (`f16/` ship) | Cohere and Cohere Labs (`CohereLabs/cohere-transcribe-2.0`); CoreML conversion by FluidInference (`FluidInference/cohere-transcribe-2.0-coreml`) | Apache-2.0 | "Cohere Transcribe 2.0 by Cohere Labs (Apache-2.0); CoreML conversion by FluidInference." |
 
 The Creative Commons Attribution 4.0 International license is available at
 <https://creativecommons.org/licenses/by/4.0/>. It requires this attribution
@@ -150,3 +154,21 @@ notice is the Acknowledgments text.
 When a dependency is added, removed, or re-pinned, update the table in the same
 commit. If a future dependency introduces a license that is not MIT or
 Apache-2.0, resolve the compatibility question before merging it.
+
+The Cohere Transcribe 2.0 and 2.0 Nano weights are under **Apache-2.0**
+(ADR-019 amendment, 2026-12-08). All four cards were read on 2026-12-08;
+none is gated:
+
+- Upstream `CohereLabs/cohere-transcribe-2.0-nano` (at `5c711e69…`) and
+  `CohereLabs/cohere-transcribe-2.0` (at `48365bd7…`): front matter
+  `license: apache-2.0`, "Developed by: Cohere and Cohere Labs", and
+  "Terms of Use: … This model is governed by an Apache 2.0 license."
+- The CoreML conversions at the pinned revisions,
+  `FluidInference/cohere-transcribe-2.0-nano-coreml` @ `e662d2c9…` and
+  `FluidInference/cohere-transcribe-2.0-coreml` @ `3e9a4f2e…`: front matter
+  `license: apache-2.0` with `base_model` naming the matching upstream
+  repository, and "Weights are Cohere's, unchanged except for precision."
+
+None of the four repositories carries a LICENSE or NOTICE file at its root,
+so there is no NOTICE text to reproduce; the attribution line above is
+what kvoice shows.

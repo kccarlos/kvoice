@@ -34,6 +34,8 @@ but differs in any other field is a different release and is refused.
 | `sensevoice-small-coreml` | FluidAudio | 1.18 GB |
 | `paraformer-large-zh-coreml` | FluidAudio | 222 MB |
 | `parakeet-realtime-eou-120m-coreml` | FluidAudio | 224 MB |
+| `cohere-transcribe-2.0-nano-coreml` | FluidAudio | 530 MB |
+| `cohere-transcribe-2.0-coreml` | FluidAudio | 4.26 GB |
 | `apple-speech` | Speech framework (system-managed) | managed by macOS |
 
 Model licenses and attributions are in

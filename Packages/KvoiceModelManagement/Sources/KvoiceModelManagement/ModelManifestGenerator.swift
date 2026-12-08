@@ -54,6 +54,19 @@ public struct ModelManifestGeneratorConfiguration: Sendable, Equatable {
     /// folder holding the Core ML bundles and the vocabulary JSON. Returns
     /// nil for a model ID that is not a FluidAudio row of
     /// `PinnedModelReleases`.
+    /// The free-space gate's allowance (`remainingDownloadBytes +
+    /// workingSpaceBytes`) for a FluidAudio package: a flat 512 MiB, except
+    /// the full Cohere Transcribe 2.0, whose FP16 encoder Core ML compiles
+    /// into its own cache on first load: after its runs on 2026-12-08 the
+    /// cache held bundles of ~3.9 GB and one of ~7.7 GB, not attributed to
+    /// a compute-unit choice. It reserves 4 GiB, about its download size
+    /// (the Nano and TDT allowances are ~1× theirs too) — a judgement call
+    /// that covers the smaller bundle, not necessarily every choice.
+    /// Unmeasured for the other packages; the flat figure is kept.
+    static func fluidAudioWorkingSpaceBytes(modelID: String) -> Int64 {
+        modelID == KvoiceFluidAudioModels.cohereTranscribe2ModelID ? 4_294_967_296 : 536_870_912
+    }
+
     public static func fluidAudio(modelID: String) -> ModelManifestGeneratorConfiguration? {
         guard let release = PinnedModelReleases.release(modelID: modelID),
               release.format == KvoiceFluidAudioModels.format else { return nil }
@@ -88,8 +101,8 @@ public struct ModelManifestGeneratorConfiguration: Sendable, Equatable {
                 // loop FluidAudio prefers; the bare decoder and joint (49 MB)
                 // stay in the bundle as the library's unfused fallback
                 // path, as published. The `preprocessor.mlmodelc` is
-                // not downloaded: 0.15.7 computes the mel front end in Swift
-                // and never loads it.
+                // not downloaded: the pinned FluidAudio computes the mel front
+                // end in Swift and never loads it.
                 "encoder.mlmodelc": .audioEncoder,
                 "decoder.mlmodelc": .textDecoder,
                 "joint.mlmodelc": .otherRequired,
@@ -135,12 +148,27 @@ public struct ModelManifestGeneratorConfiguration: Sendable, Equatable {
                 // card's decoder row is the executing graph) and the joint
                 // network whose 1,027-way output carries the `<EOU>` token.
                 // `parakeet_eou_preprocessor.mlmodelc` is not downloaded:
-                // 0.15.7's manager computes the mel front end in Swift and
-                // never loads it. The `.mlpackage` sources and the
+                // the pinned FluidAudio's manager computes the mel front end
+                // in Swift and never loads it. The `.mlpackage` sources and the
                 // conversion scripts beside them are not part of the package.
                 "streaming_encoder.mlmodelc": .audioEncoder,
                 "decoder.mlmodelc": .textDecoder,
                 "joint_decision.mlmodelc": .otherRequired,
+                "vocab.json": .tokenizer
+            ]
+        case .fluidAudioCohereTranscribe:
+            roles = [
+                // Both Cohere exports (2.0 Nano `q8/`, 2.0 `f16/`) use the
+                // same file names: the FastConformer encoder (the graph the
+                // Runtime card plans; a fixed [1, 128, 3500] mel window),
+                // the static 256-slot cache-external v3 decoder (a real
+                // decoder graph, so the card's decoder row is the executing
+                // graph) and the `{"<id>": "<piece>"}` vocabulary. The
+                // `.mlpackage` sources beside them are not downloaded, and
+                // there is no preprocessor graph: FluidAudio computes the
+                // mel front end in Swift (`CohereMelSpectrogram`).
+                "cohere_encoder.mlmodelc": .audioEncoder,
+                "cohere_decoder_cache_external_v3.mlmodelc": .textDecoder,
                 "vocab.json": .tokenizer
             ]
         case .whisperKitCoreML, .mlxQwen3ASR, .appleSpeech:
@@ -151,8 +179,8 @@ public struct ModelManifestGeneratorConfiguration: Sendable, Equatable {
             family: release.family,
             format: release.format,
             // Core ML compiles the graphs on first load into its own cache,
-            // not into the package; a flat allowance for the compile scratch.
-            workingSpaceBytes: 536_870_912,
+            // not into the package; an allowance for that compile output.
+            workingSpaceBytes: fluidAudioWorkingSpaceBytes(modelID: release.modelID),
             source: ModelManifestSource(
                 repository: release.repository,
                 revision: release.revision,

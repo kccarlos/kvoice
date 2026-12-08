@@ -33,8 +33,8 @@ public enum ParakeetEOUGraph {
     /// `<unk>` at 0, lowercase English pieces, `<EOU>` at 1024 and `<EOB>`
     /// at 1025; the blank (1026) is not in the file.
     public static let vocabularyFile = "vocab.json"
-    /// Published beside the bundles but not part of the package: `0.15.7`'s
-    /// manager computes the mel front end in Swift and never loads it.
+    /// Published beside the bundles but not part of the package: the pinned
+    /// FluidAudio's manager computes the mel front end in Swift and never loads it.
     public static let preprocessorBundleNotDownloaded = "parakeet_eou_preprocessor.mlmodelc"
 
     /// The tier the package ships and the manager is built with. The

@@ -30,11 +30,12 @@ final class SpeechModelCatalogLoaderTests: XCTestCase {
                 "parakeet-tdt-0.6b-v3-coreml", "parakeet-unified-en-0.6b-coreml",
                 "nemotron-3.5-asr-streaming-multilingual-0.6b-coreml", "sensevoice-small-coreml",
                 "paraformer-large-zh-coreml", "parakeet-realtime-eou-120m-coreml",
+                "cohere-transcribe-2.0-nano-coreml", "cohere-transcribe-2.0-coreml",
                 "apple-speech"
             ]
         )
         XCTAssertEqual(catalog.recommended?.id, "whisper-large-v3-turbo-coreml-632mb", "product decision 2: Whisper stays recommended")
-        XCTAssertEqual(catalog.runnableEntries.count, 9)
+        XCTAssertEqual(catalog.runnableEntries.count, 11)
 
         // ADR-025: the system-managed entry has no anchor — the platform owns
         // and verifies its assets — and no size, manifest or digest.
@@ -317,7 +318,47 @@ final class SpeechModelCatalogLoaderTests: XCTestCase {
         )
         XCTAssertEqual(eouAnchor.manifest.files.filter { $0.role == .tokenizer }.map(\.path), ["model/vocab.json"])
 
-        for entry in [tdt, unified, nemotron, senseVoice, paraformer, eou] {
+        // ADR-019 amendment (2026-12-08): Cohere Transcribe 2.0 Nano (`q8/`)
+        // and 2.0 (`f16/`) — 14 languages, punctuation, batch only, three
+        // package entries each (encoder, v3 decoder, vocabulary), Apache-2.0.
+        let cohereNano = try XCTUnwrap(catalog.entry(id: KvoiceFluidAudioModels.cohereTranscribe2NanoModelID))
+        let cohereFull = try XCTUnwrap(catalog.entry(id: KvoiceFluidAudioModels.cohereTranscribe2ModelID))
+        for (entry, subdirectory, bytes) in [(cohereNano, "q8", 529_794_507), (cohereFull, "f16", 4_255_175_806)] {
+            XCTAssertEqual(entry.runtime, .fluidAudioCohereTranscribe, entry.id)
+            XCTAssertFalse(entry.supportsStreaming, "a fixed 35 s encoder window: batch only")
+            XCTAssertEqual(entry.availableModes, [.batch])
+            XCTAssertEqual(entry.languageCodes, TranscriptionLanguage.cohereTranscribe2LanguageCodes)
+            for code in ["en", "zh", "ja", "ko", "de"] {
+                XCTAssertTrue(entry.supportsLanguage(code), code)
+                XCTAssertNil(entry.languageCoverageWarning(forLanguageCode: code), code)
+            }
+            for other in ["ru", "yue", "hi"] {
+                XCTAssertFalse(entry.supportsLanguage(other), other)
+                XCTAssertNotNil(entry.languageCoverageWarning(forLanguageCode: other), "the picker must warn for \(other)")
+            }
+            XCTAssertNil(entry.promptTokenLimit, "no initial prompt")
+            XCTAssertEqual(entry.punctuation, true)
+            XCTAssertEqual(entry.license, "Apache-2.0")
+            XCTAssertTrue(entry.attribution?.contains("Cohere Labs") == true)
+            XCTAssertTrue(entry.attribution?.contains("FluidInference") == true)
+            XCTAssertFalse(entry.isRecommended)
+            XCTAssertEqual(entry.downloadBytes, Int64(bytes))
+            let anchor = loaded.anchors[entry.id]!
+            XCTAssertEqual(anchor.manifest.source.subdirectory, subdirectory)
+            XCTAssertEqual(anchor.manifest.files.count, 11, "5 + 5 files in the two .mlmodelc bundles, plus vocab.json")
+            XCTAssertEqual(
+                anchor.manifest.files.filter { $0.role == .audioEncoder && $0.path.hasSuffix("weight.bin") }.map(\.path),
+                ["model/cohere_encoder.mlmodelc/weights/weight.bin"]
+            )
+            XCTAssertEqual(
+                anchor.manifest.files.filter { $0.role == .textDecoder && $0.path.hasSuffix("weight.bin") }.map(\.path),
+                ["model/cohere_decoder_cache_external_v3.mlmodelc/weights/weight.bin"]
+            )
+            XCTAssertEqual(anchor.manifest.files.filter { $0.role == .tokenizer }.map(\.path), ["model/vocab.json"])
+            XCTAssertFalse(anchor.manifest.files.contains { $0.path.contains(".mlpackage/") }, "the sources are not downloaded")
+        }
+
+        for entry in [tdt, unified, nemotron, senseVoice, paraformer, eou, cohereNano, cohereFull] {
             let anchor = loaded.anchors[entry.id]!
             XCTAssertEqual(anchor.manifest.format, KvoiceFluidAudioModels.format)
             XCTAssertEqual(anchor.manifest.runtimeCompatibility.swiftPackage, KvoiceFluidAudioModels.runtimePackage)
@@ -327,11 +368,12 @@ final class SpeechModelCatalogLoaderTests: XCTestCase {
             switch entry.runtime {
             case .fluidAudioNemotronStreaming: subdirectory = "multilingual/2240ms"
             case .fluidAudioParakeetEOU: subdirectory = "320ms"
+            case .fluidAudioCohereTranscribe: subdirectory = entry.id == cohereNano.id ? "q8" : "f16"
             default: subdirectory = ""
             }
             XCTAssertEqual(
                 anchor.manifest.source.subdirectory, subdirectory,
-                "the Parakeets, SenseVoice and Paraformer publish at the repository root; Nemotron and EOU in a tier folder"
+                "the Parakeets, SenseVoice and Paraformer publish at the repository root; Nemotron, EOU and Cohere in a folder"
             )
             XCTAssertTrue(anchor.manifest.files.allSatisfy { $0.path.hasPrefix("model/") })
             XCTAssertEqual(anchor.manifest.files.filter { $0.role == .tokenizer }.count, 1)

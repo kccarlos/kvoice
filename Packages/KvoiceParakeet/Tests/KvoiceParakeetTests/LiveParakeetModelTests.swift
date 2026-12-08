@@ -21,7 +21,7 @@ import XCTest
 final class LiveParakeetModelTests: XCTestCase {
     static let fluidAudioRuntimes: Set<SpeechModelRuntime> = [
         .fluidAudioParakeetTDT, .fluidAudioParakeetUnified, .fluidAudioNemotronStreaming, .fluidAudioSenseVoice,
-        .fluidAudioParaformer, .fluidAudioParakeetEOU
+        .fluidAudioParaformer, .fluidAudioParakeetEOU, .fluidAudioCohereTranscribe
     ]
 
     func testLoadAndTranscribeTheBundledSampleWithTheRealRuntime() async throws {
@@ -175,6 +175,11 @@ final class LiveNemotronPromptDictionaryTests: XCTestCase {
 ///     KVOICE_LIVE_MODEL_TESTS=1 KVOICE_LIVE_MODEL_ID=nemotron-3.5-asr-streaming-multilingual-0.6b-coreml \
 ///     KVOICE_LIVE_AUDIO_FILE=/path/to/16k-mono.wav KVOICE_LIVE_LANGUAGE=zh KVOICE_LIVE_PRINT_TEXT=1 \
 ///     ./Scripts/test.sh --filter LiveParakeetAudioFileTests
+///
+/// `KVOICE_LIVE_RUNTIME_UNITS` picks the compute-unit choice (default
+/// Neural Engine + CPU); `KVOICE_LIVE_BYPASS_REFUSAL=1` runs it straight on
+/// the runtime even when the engine refuses that choice, so a refusal can be
+/// re-measured — one choice per process, since a refused path may abort it.
 final class LiveParakeetAudioFileTests: XCTestCase {
     func testTranscribeTheGivenFileWithTheGivenHint() async throws {
         let environment = ProcessInfo.processInfo.environment
@@ -199,20 +204,67 @@ final class LiveParakeetAudioFileTests: XCTestCase {
             clippedFrameCount: 0
         )
 
-        let engine = ParakeetTranscriptionEngine(runtime: FluidAudioParakeetRuntime(), trustedReleases: [anchor])
-        try await engine.load(package)
         let hint = environment["KVOICE_LIVE_LANGUAGE"]
-        let result = try await engine.transcribe(TranscriptionRequest(jobID: UUID(), audio: recording, languageHint: hint)) { _ in }
-        let rtf = await engine.runtimeStatistics.lastRealTimeFactor
-        XCTAssertFalse(result.text.isEmpty)
+        let units = environment["KVOICE_LIVE_RUNTIME_UNITS"].flatMap(SpeechComputeUnits.init(rawValue:)) ?? .default
+        let clock = ContinuousClock()
+        // The Runtime card's memory figure (`phys_footprint`), before the
+        // load and after the transcription: what the graphs cost resident.
+        let telemetry = SystemRuntimeTelemetryProvider()
+        let footprintBefore = telemetry.memoryFootprintBytes() ?? 0
+        var footprintAfter: UInt64 = 0
+        let text: String
+        let reported: String?
+        let load: Duration?
+        let wall: Duration
+        if environment["KVOICE_LIVE_BYPASS_REFUSAL"] == "1" {
+            // A refused compute-unit choice, measured in its own process:
+            // straight on the runtime, past the engine's
+            // `supportsComputeUnits` guard (how a refusal is lifted or kept).
+            let variant = try ParakeetModelPackageValidator(trustedReleases: [anchor]).validate(package)
+            let loadStart = clock.now
+            let decoder = try await FluidAudioParakeetRuntime().makeBatchDecoder(configuration: ParakeetRuntimeConfiguration(
+                variant: variant, modelFolderURL: package.modelFolderURL, computeUnits: units
+            ))
+            load = clock.now - loadStart
+            let start = clock.now
+            let transcript = try await decoder.transcribe(samples: Array(samples), languageHint: variant.runtimeLanguageHint(for: hint))
+            wall = clock.now - start
+            footprintAfter = telemetry.memoryFootprintBytes() ?? 0
+            text = transcript.text
+            reported = transcript.detectedLanguage
+            await decoder.unload()
+        } else {
+            let engine = ParakeetTranscriptionEngine(runtime: FluidAudioParakeetRuntime(), trustedReleases: [anchor])
+            try await engine.setComputeUnits(units)
+            try await engine.load(package)
+            load = await engine.runtimeStatistics.lastLoadDuration
+            let start = clock.now
+            let result = try await engine.transcribe(TranscriptionRequest(jobID: UUID(), audio: recording, languageHint: hint)) { _ in }
+            wall = clock.now - start
+            footprintAfter = telemetry.memoryFootprintBytes() ?? 0
+            text = result.text
+            reported = result.detectedLanguage
+            await engine.unload()
+        }
+        XCTAssertFalse(text.isEmpty)
+        // Where Core ML plans each graph for this choice (a separate
+        // compute plan, not the executing model's own report).
+        let placementStart = clock.now
+        let placement = await CoreMLModelPlacementReporter().placement(for: package, computeUnits: units)
+        let placementTime = clock.now - placementStart
+        let audioSeconds = Double(samples.count) / 16_000
+        let wallSeconds = Double(wall.components.seconds) + Double(wall.components.attoseconds) / 1e18
         print(
-            "[live-audio] \(entry.id) hint \(hint ?? "auto"): reported language \(result.detectedLanguage ?? "none"), "
-            + "\(result.text.count) characters, rtf \(rtf.map { String(format: "%.3f", $0) } ?? "n/a")"
+            "[live-audio] \(entry.id) \(units.rawValue) hint \(hint ?? "auto"): reported language \(reported ?? "none"), "
+            + "\(text.count) characters, audio \(String(format: "%.1f", audioSeconds)) s, load \(load.map { "\($0)" } ?? "n/a"), "
+            + "transcribe \(String(format: "%.2f", wallSeconds)) s, rtf \(String(format: "%.3f", wallSeconds / audioSeconds)), "
+            + "footprint +\((Int64(footprintAfter) - Int64(footprintBefore)) / 1_048_576) MB (\(footprintAfter / 1_048_576) MB total), "
+            + "encoder \(placement.encoder?.summary ?? "unavailable"), decoder \(placement.decoder?.summary ?? "unavailable") "
+            + "(placement report \(placementTime))"
         )
         if environment["KVOICE_LIVE_PRINT_TEXT"] == "1" {
-            print("[live-audio] text: \(result.text)")
+            print("[live-audio] text: \(text)")
         }
-        await engine.unload()
     }
 }
 

@@ -59,9 +59,9 @@ Tests enforce most of these. Do not weaken a test to get past one.
    `TypedKeyboardEventPoster.swift` and nowhere else. The App Store edition
    has no Accessibility tiers: typed events are its only path, with the same
    poster and the same pasteboard rule.
-5. **Dependency pins are part of the contract.** WhisperKit `1.1.0`,
-   KeyboardShortcuts `3.0.1` and FluidAudio `0.15.7` (with `traits: []`) are
-   `exact:` in `Package.swift`. Do not bump them as a side effect of other
+5. **Dependency pins are part of the contract.** WhisperKit `1.1.0` and
+   KeyboardShortcuts `3.0.1` are `exact:` in `Package.swift`; FluidAudio
+   (with `traits: []`) is pinned to one commit (`revision:`). Do not bump them as a side effect of other
    work.
 6. **Model weights, recordings, API keys and benchmark corpora never enter
    Git.** Only a model's manifest and its digest are committed.

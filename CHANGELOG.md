@@ -19,6 +19,9 @@ without one is refused.
   English and Japanese, add punctuation, and can detect the language
   themselves. They transcribe after you finish speaking, with no live
   preview, and the dictionary does not apply to them.
+- Fixed: checking a downloaded speech model before loading it used as much
+  memory as the model file itself (several gigabytes for the larger models);
+  it now uses a few megabytes.
 - Choosing a language in Settings, instead of Auto, is recommended for long
   Chinese or Japanese dictation with the Cohere models.
 - **After updating, download Parakeet, Nemotron, SenseVoice, Paraformer and

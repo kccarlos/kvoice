@@ -331,9 +331,14 @@ private extension SHA256 {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let data = try handle.read(upToCount: 1_048_576), !data.isEmpty {
+        // One autorelease pool per chunk: `read(upToCount:)` returns
+        // autoreleased buffers, and without a pool every chunk of a
+        // multi-gigabyte weight file stays resident until the loop ends.
+        while try autoreleasepool(invoking: { () throws -> Bool in
+            guard let data = try handle.read(upToCount: 1_048_576), !data.isEmpty else { return false }
             hasher.update(data: data)
-        }
+            return true
+        }) {}
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }
